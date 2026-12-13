@@ -1,4 +1,5 @@
 import { useI18n } from "../../i18n/I18nContext";
+import { APP_VERSION } from "../../version";
 
 interface FooterProps {
   lastBackupAt: number | null;
@@ -22,6 +23,7 @@ export function Footer({ lastBackupAt, onExportJson, onOpenSettings }: FooterPro
       <div className="container footer-inner">
         <span>{t("footerPrivacy")}</span>
         <div className="footer-actions">
+          <span className="mono">v{APP_VERSION}</span>
           <span className="mono">{backupText}</span>
           <button
             type="button"

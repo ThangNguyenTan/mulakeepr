@@ -36,6 +36,7 @@ MulaKeepr connects directly from your browser to Gmail using Google Identity Ser
 - `npm run build` — Build production static bundle to `dist/`
 
 ## Documentation
+- [Changelog](CHANGELOG.md)
 - [Product Spec](docs/PRODUCT_SPEC.md)
 - [Technical Architecture](docs/ARCHITECTURE.md)
 - [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
