@@ -1,0 +1,16 @@
+{
+  "name": "MulaKeepr",
+  "short_name": "MulaKeepr",
+  "description": "Local-first personal finance controller, Street Gold (chi), USD/VND, and card alert tracker.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0b0d",
+  "theme_color": "#0052ff",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

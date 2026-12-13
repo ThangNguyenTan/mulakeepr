@@ -1,0 +1,136 @@
+import { ArrowDown, ArrowUp, CircleDollarSign, PiggyBank, Search, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { fmtVnd } from "../../domain/format";
+import type { Transaction, TransactionType, Wallet } from "../../domain/types";
+import { useI18n } from "../../i18n/I18nContext";
+
+interface LedgerCardProps {
+  transactions: Transaction[];
+  wallets: Wallet[];
+  searchInputRef: React.RefObject<HTMLInputElement | null>;
+  onDeleteTransaction: (id: string) => void;
+}
+
+export function LedgerCard({
+  transactions,
+  wallets,
+  searchInputRef,
+  onDeleteTransaction,
+}: LedgerCardProps) {
+  const { lang, t } = useI18n();
+  const [filter, setFilter] = useState<"all" | TransactionType>("all");
+  const [query, setQuery] = useState("");
+
+  const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
+  const q = query.trim().toLowerCase();
+
+  const filtered = transactions.filter((tx) => {
+    if (filter !== "all" && tx.type !== filter) return false;
+    const wName = (walletMap.get(tx.walletId) ?? tx.walletId).toLowerCase();
+    return !q || tx.note.toLowerCase().includes(q) || wName.includes(q);
+  });
+
+  const filters: Array<{ key: "all" | TransactionType; label: string }> = [
+    { key: "all", label: t("filterAll") },
+    { key: "expense", label: t("filterExpense") },
+    { key: "income", label: t("filterIncome") },
+    { key: "savings_deposit", label: t("filterSavings") },
+    { key: "asset_trade", label: t("filterAssets") },
+  ];
+
+  return (
+    <section id="transactionsSection" className="light-card" aria-labelledby="ledgerHeading">
+      <div className="card-header">
+        <h2 id="ledgerHeading" className="section-heading">
+          {t("recentLedger")}
+        </h2>
+        <span className="mono muted" style={{ fontSize: 13 }}>
+          {filtered.length} {lang === "vi" ? "mục" : "entries"}
+        </span>
+      </div>
+
+      <div className="ledger-controls">
+        <div className="search-wrap">
+          <Search size={16} strokeWidth={1.8} className="search-icon" />
+          <input
+            ref={searchInputRef}
+            className="search-pill"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("searchPlaceholder")}
+          />
+        </div>
+
+        <div className="filter-pills" role="group" aria-label="Filter transactions">
+          {filters.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={`filter-pill ${filter === f.key ? "active" : ""}`}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        {filtered.slice(0, 12).map((tx) => {
+          const isUp = tx.type === "income";
+          const isDown = tx.type === "expense";
+          const colorCls = isUp ? "up" : isDown ? "down" : "";
+          const signedVnd = isUp ? tx.vndAmount : -tx.vndAmount;
+          const amtText = `${isUp ? "+" : ""}${fmtVnd(signedVnd, lang)}`;
+          const wName = walletMap.get(tx.walletId) ?? tx.walletId;
+
+          const Icon =
+            tx.type === "asset_trade"
+              ? CircleDollarSign
+              : tx.type === "savings_deposit"
+                ? PiggyBank
+                : isUp
+                  ? ArrowUp
+                  : ArrowDown;
+
+          return (
+            <div key={tx.id} className="asset-row">
+              <div className="asset-left">
+                <span className="asset-circle light" aria-hidden="true">
+                  <Icon size={15} strokeWidth={1.7} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="asset-title">{tx.note}</div>
+                  <div className="asset-meta">
+                    {wName} · {tx.date}
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div className="asset-right">
+                  <div className={`asset-amount ${colorCls}`}>{amtText}</div>
+                  {tx.type === "asset_trade" && (
+                    <div className="asset-sub muted">
+                      {tx.amount} {lang === "vi" ? "chỉ" : "chi"}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDeleteTransaction(tx.id)}
+                  className="muted"
+                  style={{ width: 28, height: 28, display: "grid", placeItems: "center" }}
+                  title={lang === "vi" ? "Xóa giao dịch" : "Delete entry"}
+                  aria-label="Delete entry"
+                >
+                  <Trash2 size={14} strokeWidth={1.6} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

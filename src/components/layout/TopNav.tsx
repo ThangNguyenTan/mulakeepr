@@ -1,0 +1,89 @@
+import { Eye, EyeOff, ScanLine, Settings } from "lucide-react";
+import { useI18n } from "../../i18n/I18nContext";
+
+interface TopNavProps {
+  hideBalance: boolean;
+  onToggleHideBalance: () => void;
+  onOpenScan: () => void;
+  onOpenSettings: () => void;
+}
+
+export function TopNav({
+  hideBalance,
+  onToggleHideBalance,
+  onOpenScan,
+  onOpenSettings,
+}: TopNavProps) {
+  const { lang, setLang, t } = useI18n();
+
+  return (
+    <nav className="top-nav" aria-label="Primary navigation">
+      <a href="#" className="brand">
+        <span className="brand-mark" aria-hidden="true">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+        </span>
+        <span>MulaKeepr</span>
+      </a>
+
+      <div className="nav-actions">
+        <div className="segmented-dark" role="group" aria-label="Language switch">
+          <button
+            type="button"
+            className={lang === "en" ? "active" : ""}
+            onClick={() => setLang("en")}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            className={lang === "vi" ? "active" : ""}
+            onClick={() => setLang("vi")}
+          >
+            VI
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className={`icon-btn-dark ${hideBalance ? "active" : ""}`}
+          onClick={onToggleHideBalance}
+          title="Toggle balance mask (H)"
+          aria-label="Toggle balance mask"
+        >
+          {hideBalance ? <EyeOff size={18} strokeWidth={1.6} /> : <Eye size={18} strokeWidth={1.6} />}
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn-dark"
+          onClick={onOpenScan}
+          title={t("modeOcr")}
+          aria-label={t("modeOcr")}
+        >
+          <ScanLine size={18} strokeWidth={1.6} />
+        </button>
+
+        <button
+          type="button"
+          className="icon-btn-dark"
+          onClick={onOpenSettings}
+          title={t("settingsBtn")}
+          aria-label={t("settingsBtn")}
+        >
+          <Settings size={18} strokeWidth={1.6} />
+        </button>
+      </div>
+    </nav>
+  );
+}

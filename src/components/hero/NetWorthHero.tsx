@@ -1,0 +1,159 @@
+import { CheckSquare, Info } from "lucide-react";
+import type { MonthlyStats, NetWorthSummary } from "../../domain/finance";
+import { fmtCompact, fmtVnd } from "../../domain/format";
+import { useI18n } from "../../i18n/I18nContext";
+
+interface NetWorthHeroProps {
+  nw: NetWorthSummary;
+  stats: MonthlyStats;
+  nwUnit: "VND" | "USD" | "CHI";
+  onChangeNwUnit: (unit: "VND" | "USD" | "CHI") => void;
+  hideBalance: boolean;
+  activeUsdRate: number;
+  streetBuyChi: number;
+  monthlyBudget: number;
+  monthlySavingsTarget: number;
+  onLogEntry: () => void;
+  onTransferSavings: () => void;
+  onSumUpToday: () => void;
+}
+
+export function NetWorthHero({
+  nw,
+  stats,
+  nwUnit,
+  onChangeNwUnit,
+  hideBalance,
+  activeUsdRate,
+  streetBuyChi,
+  monthlyBudget,
+  monthlySavingsTarget,
+  onLogEntry,
+  onTransferSavings,
+  onSumUpToday,
+}: NetWorthHeroProps) {
+  const { lang, t } = useI18n();
+
+  const renderNetWorth = () => {
+    if (hideBalance) {
+      if (nwUnit === "VND") return "******** ₫";
+      if (nwUnit === "USD") return "$******";
+      return `**** ${lang === "vi" ? "chỉ" : "chi"}`;
+    }
+    if (nwUnit === "VND") return fmtVnd(nw.totalVnd, lang);
+    if (nwUnit === "USD") {
+      return `$${Math.round(nw.totalVnd / Math.max(1, activeUsdRate)).toLocaleString("en-US")}`;
+    }
+    return `${(nw.totalVnd / Math.max(1, streetBuyChi)).toFixed(2)} ${lang === "vi" ? "chỉ" : "chi"}`;
+  };
+
+  const spentPct = Math.min(100, (stats.spentMonth / Math.max(1, monthlyBudget)) * 100);
+  const savedPct = Math.min(100, (stats.savedMonth / Math.max(1, monthlySavingsTarget)) * 100);
+
+  return (
+    <section className="hero-top">
+      <div>
+        <div className="networth-header">
+          <span className="hero-label">{t("currentMoney")}</span>
+          <div className="segmented-dark" role="group" aria-label="Net worth unit">
+            {(["VND", "USD", "CHI"] as const).map((unit) => (
+              <button
+                key={unit}
+                type="button"
+                className={nwUnit === unit ? "active" : ""}
+                onClick={() => onChangeNwUnit(unit)}
+              >
+                {unit === "CHI" ? t("unitChi") : unit}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <h1 className="networth-value">{renderNetWorth()}</h1>
+
+        <div className="networth-breakdown">
+          <span>
+            {t("liquidLabel")} <strong>{hideBalance ? "***" : fmtCompact(nw.liquidVnd)}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            {t("savingsLabel")} <strong>{hideBalance ? "***" : fmtCompact(nw.savingsVnd)}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            {t("goldUsdLabel")} <strong>{hideBalance ? "***" : fmtCompact(nw.goldUsdVnd)}</strong>
+          </span>
+        </div>
+
+        <div className="hero-ctas">
+          <button type="button" className="btn btn-primary" onClick={onLogEntry}>
+            {t("logEntryCta")}
+          </button>
+          <button type="button" className="btn btn-secondary-dark" onClick={onTransferSavings}>
+            {t("transferCta")}
+          </button>
+          <button type="button" className="btn btn-secondary-dark" onClick={onSumUpToday}>
+            <CheckSquare size={15} strokeWidth={1.8} />
+            <span>{t("sumUpTodayBtn")}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="kpi-stack">
+        <div className="kpi-tile">
+          <div className="kpi-head">
+            <span className="kpi-title">{t("spentMonth")}</span>
+            <button type="button" className="tooltip-trigger" aria-label={t("spentMonth")}>
+              <Info size={14} strokeWidth={1.8} />
+              <span className="tooltip-box">{t("spentTooltip")}</span>
+            </button>
+          </div>
+          <div className="kpi-num">{fmtVnd(stats.spentMonth, lang)}</div>
+          <div className="kpi-delta dark-muted">
+            {Math.round(spentPct)}% / {fmtCompact(monthlyBudget)}
+          </div>
+          <div className="bullet-track">
+            <div className="bullet-fill" style={{ width: `${spentPct.toFixed(1)}%` }} />
+            <div className="bullet-target" style={{ left: "50%" }} />
+          </div>
+        </div>
+
+        <div className="kpi-tile">
+          <div className="kpi-head">
+            <span className="kpi-title">{t("savedMonth")}</span>
+            <button type="button" className="tooltip-trigger" aria-label={t("savedMonth")}>
+              <Info size={14} strokeWidth={1.8} />
+              <span className="tooltip-box">{t("savedTooltip")}</span>
+            </button>
+          </div>
+          <div className="kpi-num">{fmtVnd(stats.savedMonth, lang)}</div>
+          <div className="kpi-delta up">
+            {stats.savingsRatePct}% {t("rateWord")}
+          </div>
+          <div className="bullet-track">
+            <div className="bullet-fill" style={{ width: `${savedPct.toFixed(1)}%` }} />
+            <div className="bullet-target" style={{ left: "80%" }} />
+          </div>
+        </div>
+
+        <div className="kpi-tile">
+          <div className="kpi-head">
+            <span className="kpi-title">{t("safePace")}</span>
+            <button type="button" className="tooltip-trigger" aria-label={t("safePace")}>
+              <Info size={14} strokeWidth={1.8} />
+              <span className="tooltip-box">{t("paceTooltip")}</span>
+            </button>
+          </div>
+          <div className="kpi-num">{fmtVnd(stats.safeDailyPace, lang)}</div>
+          <div className="kpi-delta dark-muted">
+            {stats.daysLeft}d {t("leftWord")}
+          </div>
+          <div className="bullet-track">
+            <div className="bullet-fill neutral" style={{ width: "58%" }} />
+            <div className="bullet-target" style={{ left: "58%" }} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeCategoryBreakdown,
+  computeMonthlyStats,
+  computeNetWorth,
+  computeWalletBalance,
+  summarizeDay,
+} from "./finance";
+import type { Transaction, Wallet } from "./types";
+
+const sampleWallets: Wallet[] = [
+  { id: "acb", name: "ACB", type: "bank", currency: "VND", initialBalance: 40_000_000 },
+  { id: "cash", name: "VND Cash", type: "cash", currency: "VND", initialBalance: 2_000_000 },
+  { id: "cake", name: "Cake Credit", type: "credit_card", currency: "VND", initialBalance: 500_000 },
+  { id: "savings", name: "Savings Vault", type: "savings", currency: "VND", initialBalance: 50_000_000 },
+  {
+    id: "gold",
+    name: "Street Gold",
+    type: "street_gold",
+    currency: "CHI",
+    initialBalance: 4.0,
+    costBasisVnd: 50_000_000,
+  },
+  { id: "usd", name: "USD Stash", type: "usd", currency: "USD", initialBalance: 200 },
+];
+
+const sampleTxns: Transaction[] = [
+  {
+    id: "t1",
+    type: "expense",
+    amount: 200_000,
+    vndAmount: 200_000,
+    walletId: "acb",
+    category: "Food & Dining",
+    note: "Lunch",
+    date: "2026-12-10",
+    createdAt: 1,
+  },
+  {
+    id: "t2",
+    type: "expense",
+    amount: 300_000,
+    vndAmount: 300_000,
+    walletId: "cake",
+    category: "Shopping",
+    note: "Card purchase",
+    date: "2026-12-11",
+    createdAt: 2,
+  },
+  {
+    id: "t3",
+    type: "transfer",
+    amount: 500_000,
+    vndAmount: 500_000,
+    walletId: "acb",
+    targetWalletId: "cake",
+    note: "Pay Cake card",
+    date: "2026-12-12",
+    createdAt: 3,
+  },
+  {
+    id: "t4",
+    type: "savings_deposit",
+    amount: 5_000_000,
+    vndAmount: 5_000_000,
+    walletId: "acb",
+    targetWalletId: "savings",
+    note: "Monthly save",
+    date: "2026-12-12",
+    createdAt: 4,
+  },
+  {
+    id: "t5",
+    type: "asset_trade",
+    amount: 0.5,
+    vndAmount: 6_875_000,
+    walletId: "acb",
+    targetWalletId: "gold",
+    note: "Buy 0.5 chi Street Gold",
+    date: "2026-12-13",
+    createdAt: 5,
+  },
+];
+
+describe("finance domain engine", () => {
+  it("computes deterministic wallet balances including credit card debt and payoffs", () => {
+    expect(computeWalletBalance(sampleWallets[0], sampleTxns)).toBe(27_425_000);
+    // Cake started at 500k debt + 300k spend - 500k payoff = 300k debt
+    expect(computeWalletBalance(sampleWallets[2], sampleTxns)).toBe(300_000);
+    expect(computeWalletBalance(sampleWallets[3], sampleTxns)).toBe(55_000_000);
+    expect(computeWalletBalance(sampleWallets[4], sampleTxns)).toBe(4.5);
+  });
+
+  it("values Street Gold at shop Buy price and computes unrealized P&L", () => {
+    const nw = computeNetWorth(
+      sampleWallets,
+      sampleTxns,
+      { streetBuyChi: 13_380_000, usdMarket: 26_000, usdStreet: 26_400 },
+      "MARKET"
+    );
+
+    expect(nw.streetGoldChi).toBe(4.5);
+    expect(nw.streetGoldValVnd).toBe(60_210_000);
+    expect(nw.streetGoldCostVnd).toBe(56_875_000);
+    expect(nw.streetGoldPnlVnd).toBe(3_335_000);
+    expect(nw.creditDebtVnd).toBe(300_000);
+    expect(nw.usdValVnd).toBe(5_200_000);
+    // total = liquid (27.425M + 2M) + savings (55M) + gold (60.21M) + usd (5.2M) - debt (0.3M)
+    expect(nw.totalVnd).toBe(149_535_000);
+  });
+
+  it("computes monthly spend excluding transfers and savings deposits", () => {
+    const stats = computeMonthlyStats(sampleTxns, "2026-12", 15_000_000, 13, 31);
+    expect(stats.spentMonth).toBe(500_000);
+    expect(stats.savedMonth).toBe(11_875_000);
+    expect(stats.daysLeft).toBe(19);
+  });
+
+  it("caps category breakdown to 5 + Other", () => {
+    const breakdown = computeCategoryBreakdown(sampleTxns, "2026-12");
+    expect(breakdown.length).toBeLessThanOrEqual(6);
+    expect(breakdown[0].category).toBe("Shopping");
+  });
+
+  it("produces bilingual Sum Up Today verdict", () => {
+    const res = summarizeDay({
+      spentToday: 150_000,
+      savedToday: 200_000,
+      safePaceBefore: 300_000,
+      spentMonthAfter: 9_000_000,
+      monthlyBudget: 15_000_000,
+      daysLeftAfter: 18,
+      goldValVnd: 60_000_000,
+      lang: "en",
+    });
+    expect(res.underPace).toBe(true);
+    expect(res.verdictEn).toContain("Solid day");
+    expect(res.verdictVi).toContain("Ngày chi tiêu tốt");
+  });
+});

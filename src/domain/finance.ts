@@ -1,0 +1,240 @@
+import type {
+  ExpenseCategory,
+  MarketRates,
+  Transaction,
+  Wallet,
+} from "./types";
+import { fmtVnd } from "./format";
+
+export function computeWalletBalance(
+  wallet: Wallet,
+  transactions: Transaction[]
+): number {
+  let balance = wallet.initialBalance;
+
+  for (const tx of transactions) {
+    if (tx.walletId === wallet.id) {
+      if (tx.type === "income") {
+        balance += tx.amount;
+      } else if (
+        tx.type === "expense" ||
+        tx.type === "transfer" ||
+        tx.type === "savings_deposit"
+      ) {
+        if (wallet.type === "credit_card") {
+          balance += tx.amount; // Credit card balance represents debt owed
+        } else {
+          balance -= tx.amount;
+        }
+      } else if (tx.type === "asset_trade") {
+        balance -= tx.vndAmount;
+      }
+    }
+
+    if (tx.targetWalletId === wallet.id) {
+      if (tx.type === "transfer") {
+        if (wallet.type === "credit_card") {
+          balance -= tx.amount; // Paying off credit card reduces debt
+        } else {
+          balance += tx.amount;
+        }
+      } else if (tx.type === "savings_deposit" || tx.type === "asset_trade") {
+        balance += tx.amount;
+      }
+    }
+  }
+
+  return balance;
+}
+
+export interface NetWorthSummary {
+  totalVnd: number;
+  liquidVnd: number;
+  savingsVnd: number;
+  goldUsdVnd: number;
+  creditDebtVnd: number;
+  streetGoldChi: number;
+  streetGoldValVnd: number;
+  streetGoldCostVnd: number;
+  streetGoldPnlVnd: number;
+  usdHeld: number;
+  usdValVnd: number;
+}
+
+export function computeNetWorth(
+  wallets: Wallet[],
+  transactions: Transaction[],
+  rates: Pick<MarketRates, "streetBuyChi" | "usdMarket" | "usdStreet">,
+  usdMode: "MARKET" | "STREET"
+): NetWorthSummary {
+  let liquidVnd = 0;
+  let savingsVnd = 0;
+  let creditDebtVnd = 0;
+  let streetGoldChi = 0;
+  let streetGoldCostVnd = 0;
+  let usdHeld = 0;
+
+  const activeUsdRate = usdMode === "MARKET" ? rates.usdMarket : rates.usdStreet;
+
+  for (const w of wallets) {
+    const bal = computeWalletBalance(w, transactions);
+    if (w.type === "bank" || w.type === "cash") {
+      liquidVnd += bal;
+    } else if (w.type === "savings") {
+      savingsVnd += bal;
+    } else if (w.type === "credit_card") {
+      creditDebtVnd += Math.max(0, bal);
+    } else if (w.type === "street_gold") {
+      streetGoldChi += Math.max(0, bal);
+      streetGoldCostVnd += w.costBasisVnd ?? 0;
+    } else if (w.type === "usd") {
+      usdHeld += Math.max(0, bal);
+    }
+  }
+
+  for (const tx of transactions) {
+    if (tx.type === "asset_trade") {
+      const target = wallets.find((w) => w.id === tx.targetWalletId);
+      if (target?.type === "street_gold") {
+        streetGoldCostVnd += tx.vndAmount;
+      }
+    }
+  }
+
+  const streetGoldValVnd = streetGoldChi * rates.streetBuyChi;
+  const streetGoldPnlVnd = streetGoldValVnd - streetGoldCostVnd;
+  const usdValVnd = usdHeld * activeUsdRate;
+  const goldUsdVnd = streetGoldValVnd + usdValVnd;
+  const totalVnd = liquidVnd + savingsVnd + goldUsdVnd - creditDebtVnd;
+
+  return {
+    totalVnd,
+    liquidVnd,
+    savingsVnd,
+    goldUsdVnd,
+    creditDebtVnd,
+    streetGoldChi,
+    streetGoldValVnd,
+    streetGoldCostVnd,
+    streetGoldPnlVnd,
+    usdHeld,
+    usdValVnd,
+  };
+}
+
+export interface MonthlyStats {
+  spentMonth: number;
+  savedMonth: number;
+  incomeMonth: number;
+  savingsRatePct: number;
+  safeDailyPace: number;
+  daysLeft: number;
+}
+
+export function computeMonthlyStats(
+  transactions: Transaction[],
+  monthPrefix: string, // YYYY-MM
+  monthlyBudget: number,
+  todayDayOfMonth: number,
+  daysInMonth = 31
+): MonthlyStats {
+  let spentMonth = 0;
+  let savedMonth = 0;
+  let incomeMonth = 0;
+
+  for (const tx of transactions) {
+    if (!tx.date.startsWith(monthPrefix)) continue;
+    if (tx.type === "expense") spentMonth += tx.vndAmount;
+    else if (tx.type === "savings_deposit" || tx.type === "asset_trade") {
+      savedMonth += tx.vndAmount;
+    } else if (tx.type === "income") {
+      incomeMonth += tx.vndAmount;
+    }
+  }
+
+  const daysLeft = Math.max(1, daysInMonth - todayDayOfMonth + 1);
+  const safeDailyPace = Math.max(0, Math.round((monthlyBudget - spentMonth) / daysLeft));
+  const savingsRatePct =
+    incomeMonth > 0 ? Math.round((savedMonth / incomeMonth) * 1000) / 10 : 0;
+
+  return {
+    spentMonth,
+    savedMonth,
+    incomeMonth,
+    savingsRatePct,
+    safeDailyPace,
+    daysLeft,
+  };
+}
+
+export function computeCategoryBreakdown(
+  transactions: Transaction[],
+  monthPrefix: string
+): Array<{ category: ExpenseCategory; amount: number; pct: number }> {
+  const map = new Map<ExpenseCategory, number>();
+  let total = 0;
+
+  for (const tx of transactions) {
+    if (tx.type !== "expense" || !tx.date.startsWith(monthPrefix)) continue;
+    const cat = tx.category ?? "Other";
+    map.set(cat, (map.get(cat) ?? 0) + tx.vndAmount);
+    total += tx.vndAmount;
+  }
+
+  const sorted = Array.from(map.entries())
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      pct: total > 0 ? Math.round((amount / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.amount - a.amount);
+
+  if (sorted.length <= 6) return sorted;
+
+  const top5 = sorted.slice(0, 5);
+  const restAmount = sorted.slice(5).reduce((sum, item) => sum + item.amount, 0);
+  return [
+    ...top5,
+    {
+      category: "Other",
+      amount: restAmount,
+      pct: total > 0 ? Math.round((restAmount / total) * 100) : 0,
+    },
+  ];
+}
+
+export function summarizeDay(input: {
+  spentToday: number;
+  savedToday: number;
+  safePaceBefore: number;
+  spentMonthAfter: number;
+  monthlyBudget: number;
+  daysLeftAfter: number;
+  goldValVnd: number;
+  lang: "en" | "vi";
+}) {
+  const diffPace = input.safePaceBefore - input.spentToday;
+  const underPace = diffPace >= 0;
+  const newPace = Math.max(
+    0,
+    Math.round((input.monthlyBudget - input.spentMonthAfter) / Math.max(1, input.daysLeftAfter))
+  );
+  const budgetPct = Math.round((input.spentMonthAfter / Math.max(1, input.monthlyBudget)) * 100);
+
+  const verdictEn = underPace
+    ? `Solid day — ${fmtVnd(diffPace, "en")} under your daily pace and ${fmtVnd(input.savedToday, "en")} saved.`
+    : `Over daily pace by ${fmtVnd(Math.abs(diffPace), "en")} — run today's 100k+ tip to offset it.`;
+
+  const verdictVi = underPace
+    ? `Ngày chi tiêu tốt — thấp hơn hạn mức ${fmtVnd(diffPace, "vi")} và đã cất ${fmtVnd(input.savedToday, "vi")}.`
+    : `Vượt hạn mức ngày ${fmtVnd(Math.abs(diffPace), "vi")} — hãy thử mẹo kiếm 100k+ để bù lại.`;
+
+  return {
+    underPace,
+    diffPace,
+    newPace,
+    budgetPct,
+    verdictEn,
+    verdictVi,
+  };
+}

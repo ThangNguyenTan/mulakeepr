@@ -1,0 +1,161 @@
+import { Wallet as WalletIcon } from "lucide-react";
+import { computeWalletBalance, type NetWorthSummary } from "../../domain/finance";
+import { fmtVnd } from "../../domain/format";
+import type { Transaction, Wallet } from "../../domain/types";
+import { useI18n } from "../../i18n/I18nContext";
+
+interface WalletsCardProps {
+  wallets: Wallet[];
+  transactions: Transaction[];
+  nw: NetWorthSummary;
+  usdMode: "MARKET" | "STREET";
+}
+
+export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardProps) {
+  const { lang, t } = useI18n();
+
+  const rows = wallets.map((w) => {
+    const bal = computeWalletBalance(w, transactions);
+    if (w.type === "street_gold") {
+      const pnl = nw.streetGoldPnlVnd;
+      const pct =
+        nw.streetGoldCostVnd > 0 ? ((pnl / nw.streetGoldCostVnd) * 100).toFixed(1) : "0.0";
+      return {
+        id: w.id,
+        name:
+          lang === "vi"
+            ? `Vàng chợ đen (${bal.toFixed(2).replace(/\.00$/, "")} chỉ)`
+            : `Street Gold (${bal.toFixed(2).replace(/\.00$/, "")} chi)`,
+        meta: lang === "vi" ? "Giá mua chợ đen" : "Street Buy rate",
+        val: fmtVnd(nw.streetGoldValVnd, lang),
+        sub: `${pnl >= 0 ? "+" : ""}${fmtVnd(pnl, lang)} (${pct}%)`,
+        subCls: pnl >= 0 ? "up" : "down",
+      };
+    }
+
+    if (w.type === "usd") {
+      return {
+        id: w.id,
+        name: lang === "vi" ? `Tiền USD ($${bal})` : `USD Stash ($${bal})`,
+        meta:
+          lang === "vi"
+            ? usdMode === "MARKET"
+              ? "Tỷ giá thị trường"
+              : "Tỷ giá chợ đen"
+            : usdMode === "MARKET"
+              ? "Market FX"
+              : "Street FX",
+        val: fmtVnd(nw.usdValVnd, lang),
+        sub: "",
+        subCls: "",
+      };
+    }
+
+    if (w.type === "credit_card") {
+      return {
+        id: w.id,
+        name: w.name,
+        meta: lang === "vi" ? "Dư nợ thẻ tín dụng" : "Credit Card Balance",
+        val: bal > 0 ? `-${fmtVnd(bal, lang)}` : fmtVnd(0, lang),
+        sub: "",
+        subCls: bal > 0 ? "down" : "",
+      };
+    }
+
+    return {
+      id: w.id,
+      name: w.name,
+      meta:
+        w.type === "bank"
+          ? lang === "vi"
+            ? "Tài khoản chính"
+            : "Primary Checking"
+          : w.type === "savings"
+            ? lang === "vi"
+              ? "Quỹ tiết kiệm"
+              : "Savings Vault"
+            : lang === "vi"
+              ? "Ví tiền mặt"
+              : "Physical Wallet",
+      val: fmtVnd(bal, lang),
+      sub: "",
+      subCls: "",
+    };
+  });
+
+  const segments = [
+    { labelEn: "Savings", labelVi: "Tiết kiệm", val: Math.max(0, nw.savingsVnd), color: "#0052ff" },
+    {
+      labelEn: "Street Gold",
+      labelVi: "Vàng chợ đen",
+      val: Math.max(0, nw.streetGoldValVnd),
+      color: "#f4b000",
+    },
+    { labelEn: "Cash & Bank", labelVi: "Tiền mặt/NH", val: Math.max(0, nw.liquidVnd), color: "#0a0b0d" },
+    { labelEn: "USD", labelVi: "USD", val: Math.max(0, nw.usdValVnd), color: "#a8b8cc" },
+  ];
+  const total = segments.reduce((a, s) => a + s.val, 0) || 1;
+
+  return (
+    <section className="light-card" aria-labelledby="walletsHeading">
+      <div className="card-header">
+        <h2 id="walletsHeading" className="section-heading">
+          {t("walletsTitle")}
+        </h2>
+        <span className="muted" style={{ fontSize: 12 }}>
+          {t("valuedAtBuy")}
+        </span>
+      </div>
+
+      <div>
+        {rows.map((r) => (
+          <div key={r.id} className="asset-row">
+            <div className="asset-left">
+              <span className="asset-circle light" aria-hidden="true">
+                <WalletIcon size={15} strokeWidth={1.7} />
+              </span>
+              <div>
+                <div className="asset-title">{r.name}</div>
+                <div className="asset-meta">{r.meta}</div>
+              </div>
+            </div>
+            <div className="asset-right">
+              <div className="asset-amount">{r.val}</div>
+              {r.sub && <div className={`asset-sub ${r.subCls}`}>{r.sub}</div>}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="alloc-wrap">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{t("assetMixTitle")}</span>
+          <span className="mono muted" style={{ fontSize: 12 }}>
+            100%
+          </span>
+        </div>
+        <div className="alloc-bar">
+          {segments.map((s) => (
+            <div
+              key={s.labelEn}
+              className="alloc-seg"
+              style={{ width: `${((s.val / total) * 100).toFixed(2)}%`, background: s.color }}
+            />
+          ))}
+        </div>
+        <div className="alloc-legend">
+          {segments.map((s) => {
+            const pct = Math.round((s.val / total) * 100);
+            const lbl = lang === "vi" ? s.labelVi : s.labelEn;
+            return (
+              <span key={s.labelEn} className="legend-item">
+                <span className="legend-dot" style={{ background: s.color }} />
+                {lbl} <strong className="mono">{pct}%</strong>
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
