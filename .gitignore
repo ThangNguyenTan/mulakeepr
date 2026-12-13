@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+coverage/
+
+# Environment & local files
+.env
+.env.*
+*.local
+
+# Personal email & financial exports (NEVER commit)
+*.eml
+*.mbox
+*.csv
+*backup*.json
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
