@@ -150,8 +150,7 @@ export function NetWorthChart({
         <svg
           key={tf}
           viewBox={`0 0 ${w} ${h}`}
-          width="100%"
-          height="auto"
+          style={{ width: "100%", height: "auto", display: "block" }}
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
@@ -172,14 +171,14 @@ export function NetWorthChart({
                 y1={yPos(tk)}
                 x2={w - padR}
                 y2={yPos(tk)}
-                stroke="#eef0f3"
+                stroke="var(--chart-grid)"
                 strokeDasharray="3 3"
               />
               <text
                 x={padL - 8}
                 y={yPos(tk) + 4}
                 textAnchor="end"
-                fill="#7c828a"
+                fill="var(--chart-axis)"
                 fontFamily="JetBrains Mono"
                 fontSize="11"
               >
@@ -193,7 +192,7 @@ export function NetWorthChart({
               x={xPos(i)}
               y={h - 6}
               textAnchor={i === series.length - 1 ? "end" : "middle"}
-              fill="#7c828a"
+              fill="var(--chart-axis)"
               fontFamily="JetBrains Mono"
               fontSize="11"
             >
@@ -206,16 +205,16 @@ export function NetWorthChart({
               y1={padT}
               x2={hoverX}
               y2={h - padB}
-              stroke="#cfd5df"
+              stroke="var(--chart-crosshair)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
           )}
           <g clipPath="url(#nwClip)">
-            <polygon className="chart-area-anim" points={areaPts} fill="rgba(0, 82, 255, 0.07)" />
+            <polygon className="chart-area-anim" points={areaPts} fill="var(--chart-area-blue)" />
             <polyline
               fill="none"
-              stroke="#0052ff"
+              stroke="var(--chart-line-blue)"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -232,8 +231,8 @@ export function NetWorthChart({
                   cx={cx}
                   cy={yPos(s.val)}
                   r="4"
-                  fill="#0052ff"
-                  stroke="#ffffff"
+                  fill="var(--chart-line-blue)"
+                  stroke="var(--surface-card)"
                   strokeWidth="2"
                 />
                 <rect

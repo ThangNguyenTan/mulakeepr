@@ -6,7 +6,7 @@ const FX_FALLBACK = "https://api.exchangerate.fun/latest?base=USD";
 const CACHE_KEY = "markets_v1";
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
-function defaultGoldHistory(streetBuyChi: number) {
+export function defaultGoldHistory(streetBuyChi: number) {
   return [
     { day: "07 Dec", street: streetBuyChi - 200_000 },
     { day: "08 Dec", street: streetBuyChi - 160_000 },
@@ -18,7 +18,7 @@ function defaultGoldHistory(streetBuyChi: number) {
   ];
 }
 
-function defaultUsdHistory(market: number, street: number) {
+export function defaultUsdHistory(market: number, street: number) {
   return [
     { day: "07 Dec", market: Math.round(market - 135), street: Math.round(street - 140) },
     { day: "08 Dec", market: Math.round(market - 95), street: Math.round(street - 110) },

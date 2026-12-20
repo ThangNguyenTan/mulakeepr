@@ -1,13 +1,28 @@
-import { useRef, useState } from "react";
-import { fmtVnd } from "../../domain/format";
-import type { CardEmailRecord, ExpenseCategory } from "../../domain/types";
+import { ChevronLeft, ChevronRight, FileCheck2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { fmtCompact, fmtVnd } from "../../domain/format";
+import {
+  CARD_CLOSING_DAY,
+  computeCardCycleSummary,
+  formatCycleRange,
+  formatStatementMonthLabel,
+  getDefaultStatementMonth,
+  getStatementWindow,
+  isRecordInStatementMonth,
+  shiftStatementMonth,
+  type CardBank,
+} from "../../domain/statementCycle";
+import type { CardEmailRecord, CardRecordKind, ExpenseCategory } from "../../domain/types";
 import { useI18n } from "../../i18n/I18nContext";
 
 interface CardRecordsBandProps {
   records: CardEmailRecord[];
+  todayIso: string;
   onImportEmlFiles: (files: FileList) => Promise<void>;
-  onSyncGmail: () => Promise<void>;
+  onSyncGmail: (statementMonth: string | "all") => Promise<void>;
   onLogRecord: (record: CardEmailRecord) => Promise<void>;
+  onUpdateKind: (id: string, kind: CardRecordKind) => Promise<void>;
+  onOpenVerifyStatement: (month: string | "all", bank: CardBank) => void;
 }
 
 const CAT_LABELS: Record<ExpenseCategory, { en: string; vi: string }> = {
@@ -19,30 +34,87 @@ const CAT_LABELS: Record<ExpenseCategory, { en: string; vi: string }> = {
   Other: { en: "Other", vi: "Khác" },
 };
 
+const PAGE_SIZE = 10;
+
+const NEXT_KIND: Record<CardRecordKind, CardRecordKind> = {
+  spend: "refund",
+  refund: "cancelled",
+  cancelled: "spend",
+};
+
 export function CardRecordsBand({
   records,
+  todayIso,
   onImportEmlFiles,
   onSyncGmail,
   onLogRecord,
+  onUpdateKind,
+  onOpenVerifyStatement,
 }: CardRecordsBandProps) {
   const { lang, t } = useI18n();
+  const defaultMonth = getDefaultStatementMonth(todayIso);
+  const [selectedMonth, setSelectedMonth] = useState<string | "all">(defaultMonth);
   const [bankFilter, setBankFilter] = useState<"all" | "Cake" | "VPBank">("all");
+  const [page, setPage] = useState(1);
+  const [showAllRows, setShowAllRows] = useState(false);
   const [dragover, setDragover] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const tableWrapRef = useRef<HTMLDivElement>(null);
 
-  const visibleRows = records.filter((r) => bankFilter === "all" || r.bank === bankFilter);
-  const totalAll = records.reduce((s, r) => s + r.amount, 0);
-  const totalCake = records.filter((r) => r.bank === "Cake").reduce((s, r) => s + r.amount, 0);
-  const totalVpb = records.filter((r) => r.bank === "VPBank").reduce((s, r) => s + r.amount, 0);
+  const scrollTableToTop = () => {
+    const el = tableWrapRef.current;
+    if (!el) return;
+    if (typeof el.scrollTo === "function") {
+      el.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      el.scrollTop = 0;
+    }
+  };
+
+  useEffect(() => {
+    setPage(1);
+    setShowAllRows(false);
+  }, [selectedMonth, bankFilter]);
+
+  const monthRecords =
+    selectedMonth === "all"
+      ? records
+      : records.filter((r) => isRecordInStatementMonth(r, selectedMonth));
+
+  const visibleRows = monthRecords
+    .filter((r) => bankFilter === "all" || r.bank === bankFilter)
+    .slice()
+    .sort((a, b) => b.dateIso.localeCompare(a.dateIso) || b.dateTime.localeCompare(a.dateTime));
+
+  const totalPages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const displayedRows = showAllRows
+    ? visibleRows
+    : visibleRows.slice(startIdx, startIdx + PAGE_SIZE);
+
+  const summaryAll = computeCardCycleSummary(monthRecords);
+  const summaryCake = computeCardCycleSummary(monthRecords.filter((r) => r.bank === "Cake"));
+  const summaryVpb = computeCardCycleSummary(monthRecords.filter((r) => r.bank === "VPBank"));
+
+  const activeMonthStr = selectedMonth === "all" ? defaultMonth : selectedMonth;
+  const cakeWin = getStatementWindow(activeMonthStr, "Cake");
+  const vpbWin = getStatementWindow(activeMonthStr, "VPBank");
 
   const handleSync = async () => {
     setSyncing(true);
     try {
-      await onSyncGmail();
+      await onSyncGmail(selectedMonth);
     } finally {
       setSyncing(false);
     }
+  };
+
+  const kindLabel = (kind: CardRecordKind) => {
+    if (kind === "refund") return t("kindRefund");
+    if (kind === "cancelled") return t("kindCancelled");
+    return t("kindSpend");
   };
 
   return (
@@ -86,6 +158,46 @@ export function CardRecordsBand({
             </div>
 
             <div className="records-controls">
+              <div className="month-stepper" role="group" aria-label="Statement month">
+                <button
+                  type="button"
+                  className="month-step-btn"
+                  aria-label="Previous statement month"
+                  onClick={() => setSelectedMonth(shiftStatementMonth(activeMonthStr, -1))}
+                >
+                  <ChevronLeft size={15} strokeWidth={1.8} />
+                </button>
+                <button
+                  type="button"
+                  className="month-step-label"
+                  onClick={() =>
+                    setSelectedMonth((cur) => (cur === "all" ? defaultMonth : cur))
+                  }
+                >
+                  {selectedMonth === "all"
+                    ? t("allMonths")
+                    : formatStatementMonthLabel(selectedMonth, lang)}
+                </button>
+                <button
+                  type="button"
+                  className="month-step-btn"
+                  aria-label="Next statement month"
+                  onClick={() => setSelectedMonth(shiftStatementMonth(activeMonthStr, 1))}
+                >
+                  <ChevronRight size={15} strokeWidth={1.8} />
+                </button>
+              </div>
+
+              {selectedMonth !== "all" && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-light"
+                  onClick={() => setSelectedMonth("all")}
+                >
+                  {t("allMonths")}
+                </button>
+              )}
+
               <div className="segmented-light" role="group" aria-label="Filter by bank">
                 {(["all", "Cake", "VPBank"] as const).map((b) => (
                   <button
@@ -98,6 +210,20 @@ export function CardRecordsBand({
                   </button>
                 ))}
               </div>
+
+              <button
+                type="button"
+                className="btn btn-sm btn-secondary-light"
+                onClick={() =>
+                  onOpenVerifyStatement(
+                    selectedMonth,
+                    bankFilter === "VPBank" ? "VPBank" : "Cake"
+                  )
+                }
+              >
+                <FileCheck2 size={14} strokeWidth={1.8} />
+                <span>{t("verifyStmtBtn")}</span>
+              </button>
 
               <button
                 type="button"
@@ -121,19 +247,56 @@ export function CardRecordsBand({
           <div className="records-stats">
             <div className="rec-stat-box">
               <div className="rec-stat-label">{t("totalCardSpend")}</div>
-              <div className="rec-stat-val down">{fmtVnd(totalAll, lang)}</div>
+              <div className={`rec-stat-val ${summaryAll.netSpend >= 0 ? "down" : "up"}`}>
+                {fmtVnd(summaryAll.netSpend, lang)}
+              </div>
+              <div className="rec-stat-sub">
+                {summaryAll.compensated > 0 ? (
+                  <span className="up">
+                    {t("compensatedLabel")} -{fmtCompact(summaryAll.compensated)} ₫
+                  </span>
+                ) : selectedMonth === "all" ? (
+                  t("allMonths")
+                ) : (
+                  formatStatementMonthLabel(selectedMonth, lang)
+                )}
+              </div>
             </div>
+
             <div className="rec-stat-box">
-              <div className="rec-stat-label">Cake (••8811)</div>
-              <div className="rec-stat-val">{fmtVnd(totalCake, lang)}</div>
+              <div className="rec-stat-label">
+                Cake · {t("closesDay")} {CARD_CLOSING_DAY.Cake}
+              </div>
+              <div className="rec-stat-val">{fmtVnd(summaryCake.netSpend, lang)}</div>
+              <div className="rec-stat-sub">
+                {summaryCake.compensated > 0 ? (
+                  <span className="up">
+                    {t("compensatedLabel")} -{fmtCompact(summaryCake.compensated)} ₫
+                  </span>
+                ) : (
+                  selectedMonth !== "all" && formatCycleRange(cakeWin.startIso, cakeWin.endIso, lang)
+                )}
+              </div>
             </div>
+
             <div className="rec-stat-box">
-              <div className="rec-stat-label">VPBank Credit</div>
-              <div className="rec-stat-val">{fmtVnd(totalVpb, lang)}</div>
+              <div className="rec-stat-label">
+                VPBank Z · {t("closesDay")} {CARD_CLOSING_DAY.VPBank}
+              </div>
+              <div className="rec-stat-val">{fmtVnd(summaryVpb.netSpend, lang)}</div>
+              <div className="rec-stat-sub">
+                {summaryVpb.compensated > 0 ? (
+                  <span className="up">
+                    {t("compensatedLabel")} -{fmtCompact(summaryVpb.compensated)} ₫
+                  </span>
+                ) : (
+                  selectedMonth !== "all" && formatCycleRange(vpbWin.startIso, vpbWin.endIso, lang)
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="records-table-wrap">
+          <div ref={tableWrapRef} className="records-table-wrap">
             <table className="records-table">
               <thead>
                 <tr>
@@ -147,47 +310,145 @@ export function CardRecordsBand({
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="mono muted" style={{ fontSize: 13, whiteSpace: "nowrap" }}>
-                      {r.dateTime}
-                    </td>
-                    <td>
-                      <span className="card-badge">{r.cardLabel}</span>
-                    </td>
-                    <td style={{ fontWeight: 600 }}>{r.merchant}</td>
-                    <td>{CAT_LABELS[r.category][lang]}</td>
-                    <td>
-                      <span className="mono muted" style={{ fontSize: 12 }}>
-                        {r.channel}
-                      </span>
-                    </td>
-                    <td
-                      className="mono down"
-                      style={{ textAlign: "right", whiteSpace: "nowrap" }}
-                    >
-                      -{fmtVnd(r.amount, lang)}
-                    </td>
-                    <td style={{ textAlign: "right" }}>
-                      {r.logged ? (
-                        <span className="mono muted" style={{ fontSize: 12 }}>
-                          {t("recLogged")}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-secondary-light"
-                          onClick={() => void onLogRecord(r)}
-                        >
-                          {t("recLogBtn")}
-                        </button>
-                      )}
+                {visibleRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="muted" style={{ textAlign: "center", padding: "28px 12px" }}>
+                      {t("noCardRecordsCycle")}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  displayedRows.map((r) => {
+                    const kind: CardRecordKind = r.kind ?? "spend";
+                    const isCredit = kind === "refund" || kind === "cancelled";
+                    return (
+                      <tr key={r.id}>
+                        <td className="mono muted" style={{ fontSize: 13, whiteSpace: "nowrap" }}>
+                          {r.dateTime}
+                        </td>
+                        <td>
+                          <span className="card-badge">{r.cardLabel}</span>
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            <span
+                              style={{
+                                fontWeight: 600,
+                                textDecoration: kind === "cancelled" ? "line-through" : "none",
+                                opacity: kind === "cancelled" ? 0.72 : 1,
+                              }}
+                            >
+                              {r.merchant}
+                            </span>
+                            <button
+                              type="button"
+                              className={`kind-pill ${kind}`}
+                              onClick={() => void onUpdateKind(r.id, NEXT_KIND[kind])}
+                              title="Click to cycle: Spend → Refund → Cancelled"
+                            >
+                              {kindLabel(kind)}
+                            </button>
+                          </div>
+                        </td>
+                        <td>{CAT_LABELS[r.category][lang]}</td>
+                        <td>
+                          <span className="mono muted" style={{ fontSize: 12 }}>
+                            {r.channel}
+                          </span>
+                        </td>
+                        <td
+                          className={`mono ${isCredit ? "up" : "down"}`}
+                          style={{ textAlign: "right", whiteSpace: "nowrap" }}
+                        >
+                          {isCredit ? "+" : "-"}
+                          {fmtVnd(r.amount, lang)}
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          {r.logged ? (
+                            <span className="mono muted" style={{ fontSize: 12 }}>
+                              {t("recLogged")}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-secondary-light"
+                              onClick={() => void onLogRecord(r)}
+                            >
+                              {t("recLogBtn")}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
+
+          {visibleRows.length > PAGE_SIZE && (
+            <div className="records-footer">
+              <span className="mono muted" style={{ fontSize: 12 }}>
+                {showAllRows
+                  ? lang === "vi"
+                    ? `Hiển thị tất cả ${visibleRows.length} mục`
+                    : `Showing all ${visibleRows.length}`
+                  : lang === "vi"
+                    ? `Hiển thị ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, visibleRows.length)} / ${visibleRows.length} mục`
+                    : `Showing ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, visibleRows.length)} of ${visibleRows.length}`}
+              </span>
+
+              <div className="records-pager">
+                {!showAllRows && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-light"
+                      disabled={safePage <= 1}
+                      onClick={() => {
+                        setPage((p) => Math.max(1, p - 1));
+                        scrollTableToTop();
+                      }}
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft size={14} strokeWidth={1.8} />
+                    </button>
+                    <span className="mono" style={{ fontSize: 12, padding: "0 4px" }}>
+                      {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-light"
+                      disabled={safePage >= totalPages}
+                      onClick={() => {
+                        setPage((p) => Math.min(totalPages, p + 1));
+                        scrollTableToTop();
+                      }}
+                      aria-label="Next page"
+                    >
+                      <ChevronRight size={14} strokeWidth={1.8} />
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary-light"
+                  onClick={() => {
+                    setShowAllRows((v) => !v);
+                    scrollTableToTop();
+                  }}
+                >
+                  {showAllRows
+                    ? lang === "vi"
+                      ? "10 / trang"
+                      : "10 / page"
+                    : lang === "vi"
+                      ? "Xem tất cả"
+                      : "Show all"}
+                </button>
+              </div>
+            </div>
+          )}
         </article>
       </div>
     </section>

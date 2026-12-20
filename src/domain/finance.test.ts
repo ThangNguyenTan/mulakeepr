@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeCategoryBreakdown,
+  computeGoalPace,
   computeMonthlyStats,
   computeNetWorth,
   computeWalletBalance,
@@ -136,5 +137,15 @@ describe("finance domain engine", () => {
     expect(res.underPace).toBe(true);
     expect(res.verdictEn).toContain("Solid day");
     expect(res.verdictVi).toContain("Ngày chi tiêu tốt");
+  });
+
+  it("computes laid-back monthly and weekly pace for dated savings goals", () => {
+    const pace = computeGoalPace(0, 10_000_000, "2027-05-14", "2026-12-14");
+    expect(pace.remaining).toBe(10_000_000);
+    expect(pace.daysLeft).toBe(151);
+    expect(pace.perMonth).toBeGreaterThan(1_900_000);
+    expect(pace.perMonth).toBeLessThan(2_100_000);
+    expect(pace.perWeek).toBeGreaterThan(450_000);
+    expect(pace.perWeek).toBeLessThan(500_000);
   });
 });

@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { UserPreferences } from "../../domain/types";
 import { useI18n } from "../../i18n/I18nContext";
 
@@ -32,6 +32,14 @@ export function SettingsBackupModal({
   const [usdStreet, setUsdStreet] = useState(String(prefs.usdStreet));
   const [budget, setBudget] = useState(String(prefs.monthlyBudget));
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setGmailClientId(prefs.gmailClientId);
+    setCustomGoldUrl(prefs.customGoldFeedUrl);
+    setUsdStreet(String(prefs.usdStreet));
+    setBudget(String(prefs.monthlyBudget));
+  }, [open, prefs]);
 
   if (!open) return null;
 

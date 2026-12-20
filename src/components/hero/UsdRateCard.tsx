@@ -73,8 +73,10 @@ export const UsdRateCard = React.memo(function UsdRateCard({
   const padT = 10;
   const padB = 22;
   const allVals = usdHistory.flatMap((d) => [d.market, d.street]);
-  const minV = Math.min(...allVals) - 150;
-  const maxV = Math.max(...allVals) + 150;
+  const fallbackVals = [usdMarket, usdStreet];
+  const safeVals = allVals.length > 0 ? allVals : fallbackVals;
+  const minV = Math.min(...safeVals) - 150;
+  const maxV = Math.max(...safeVals) + 150;
   const ticks = [minV + 100, (minV + maxV) / 2, maxV - 100];
 
   const xPos = (i: number) =>
@@ -192,8 +194,7 @@ export const UsdRateCard = React.memo(function UsdRateCard({
           <svg
             key={`${usdMarket}-${usdStreet}`}
             viewBox={`0 0 ${w} ${h}`}
-            width="100%"
-            height="auto"
+            style={{ width: "100%", height: "auto", display: "block" }}
             preserveAspectRatio="xMidYMid meet"
           >
             <defs>
@@ -255,25 +256,27 @@ export const UsdRateCard = React.memo(function UsdRateCard({
                 strokeDasharray="2 2"
               />
             )}
-            <g clipPath="url(#usdClip)">
-              <polyline
-                fill="none"
-                stroke="#6ea1ff"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={mPts}
-              />
-              <polyline
-                fill="none"
-                stroke="rgba(255,255,255,0.65)"
-                strokeWidth="1.6"
-                strokeDasharray="4 3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={sPts}
-              />
-            </g>
+            {usdHistory.length > 0 && (
+              <g clipPath="url(#usdClip)">
+                <polyline
+                  fill="none"
+                  stroke="#6ea1ff"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={mPts}
+                />
+                <polyline
+                  fill="none"
+                  stroke="rgba(255,255,255,0.65)"
+                  strokeWidth="1.6"
+                  strokeDasharray="4 3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={sPts}
+                />
+              </g>
+            )}
             {usdHistory.map((d, i) => {
               const cx = xPos(i);
               return (

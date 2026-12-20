@@ -1,4 +1,4 @@
-import type { CardEmailRecord, ExpenseCategory } from "./types";
+import type { CardEmailRecord, CardRecordKind, ExpenseCategory } from "./types";
 
 export function decodeMimeBody(raw: string): string {
   let decoded = "";
@@ -66,6 +66,25 @@ function toIsoDate(ddmmyyyy: string): string {
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
 
+export function detectRecordKind(text: string, amountToken?: string): CardRecordKind {
+  if (
+    /hủy\s*giao\s*dịch|giao\s*dịch\s*(?:đã\s*)?(?:bị\s*)?hủy|cancel(?:led|ed)?|\bvoid\b|reversal|reversed|hoàn\s*tác|đảo\s*giao\s*dịch/i.test(
+      text
+    )
+  ) {
+    return "cancelled";
+  }
+  if (
+    /hoàn\s*tiền|hoàn\s*trả|hoàn\s*phí|refund|cashback|replenish|nạp\s*tiền|thanh\s*toán\s*(?:dư\s*nợ|thẻ)|bù\s*tiền|cộng\s*tiền|credit\s*adjustment/i.test(
+      text
+    ) ||
+    (amountToken ? /^\s*\+/.test(amountToken) : false)
+  ) {
+    return "refund";
+  }
+  return "spend";
+}
+
 export function parseBankEml(
   raw: string,
   messageId?: string
@@ -76,13 +95,13 @@ export function parseBankEml(
   if (/cake\.vn|Cake by VPBank|Thông tin giao dịch/i.test(text)) {
     const cardMatch = text.match(/Số thẻ\s*([•*\d]+)/i);
     const typeMatch = text.match(/Giao dịch\s+(.+?)\s+Giá trị/i);
-    const amtMatch = text.match(/Giá trị\s+([\d.,]+)\s*đ/i);
+    const amtMatch = text.match(/Giá trị\s+([+-]?\s*[\d.,]+)\s*đ/i);
     const timeMatch = text.match(/Vào lúc\s+(\d{2}:\d{2}\s+\d{2}\/\d{2}\/\d{4})/i);
     const merchMatch = text.match(/Tại\s+(.+?)\s+Nguồn tiền/i);
 
     if (!amtMatch) return null;
 
-    const amount = parseInt(amtMatch[1].replace(/[.,]/g, ""), 10);
+    const amount = parseInt(amtMatch[1].replace(/[^0-9]/g, ""), 10);
     if (!Number.isFinite(amount) || amount <= 0) return null;
 
     const merchant = (merchMatch ? merchMatch[1] : "Cake Merchant").trim();
@@ -94,6 +113,10 @@ export function parseBankEml(
       ? "ECOM"
       : "POS";
     const last4 = cardMatch ? cardMatch[1].slice(-4) : "8811";
+    const kind = detectRecordKind(
+      `${typeMatch?.[1] ?? ""} ${merchant} ${text}`,
+      amtMatch[1]
+    );
 
     return {
       id: messageId || `cake-${dateTime}-${amount}-${merchant}`,
@@ -105,6 +128,7 @@ export function parseBankEml(
       category: guessExpenseCategory(merchant),
       channel,
       amount,
+      kind,
       messageId,
       logged: false,
     };
@@ -126,6 +150,7 @@ export function parseBankEml(
     const merchant = (contentMatch ? contentMatch[1] : "VPBank Transaction").trim();
     const dateTime = timeMatch ? timeMatch[1].slice(0, 16) : "11/12/2026 10:00";
     const dateIso = toIsoDate(dateTime);
+    const kind = detectRecordKind(`${merchant} ${text}`, amtMatch[1]);
 
     return {
       id: messageId || `vpb-${dateTime}-${amount}-${merchant}`,
@@ -137,6 +162,7 @@ export function parseBankEml(
       category: guessExpenseCategory(merchant),
       channel: "Credit",
       amount,
+      kind,
       messageId,
       logged: false,
     };

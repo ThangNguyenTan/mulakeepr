@@ -66,15 +66,15 @@ export function CashflowChart({
         </div>
         <div className="chart-legend" style={{ color: "var(--body)" }}>
           <span className="legend-item">
-            <span className="legend-dot" style={{ background: "#cfd5df" }} />
+            <span className="legend-dot" style={{ background: "var(--cf-income)" }} />
             <span>{t("cfIncome")}</span>
           </span>
           <span className="legend-item">
-            <span className="legend-dot" style={{ background: "var(--ink)" }} />
+            <span className="legend-dot" style={{ background: "var(--cf-spent)" }} />
             <span>{t("cfSpent")}</span>
           </span>
           <span className="legend-item">
-            <span className="legend-dot" style={{ background: "var(--primary)" }} />
+            <span className="legend-dot" style={{ background: "var(--cf-saved)" }} />
             <span>{t("cfSaved")}</span>
           </span>
         </div>
@@ -84,18 +84,17 @@ export function CashflowChart({
         <svg
           className={`cf-svg ${hoveredIdx !== null ? "has-hover" : ""}`}
           viewBox={`0 0 ${w} ${h}`}
-          width="100%"
-          height="auto"
+          style={{ width: "100%", height: "auto", display: "block" }}
           preserveAspectRatio="xMidYMid meet"
         >
           {ticks.map((tk) => (
             <g key={tk}>
-              <line x1={padL} y1={yPos(tk)} x2={w - padR} y2={yPos(tk)} stroke="#eef0f3" />
+              <line x1={padL} y1={yPos(tk)} x2={w - padR} y2={yPos(tk)} stroke="var(--chart-grid)" />
               <text
                 x={padL - 8}
                 y={yPos(tk) + 4}
                 textAnchor="end"
-                fill="#7c828a"
+                fill="var(--chart-axis)"
                 fontFamily="JetBrains Mono"
                 fontSize="11"
               >
@@ -108,7 +107,7 @@ export function CashflowChart({
             y1={budgetY}
             x2={w - padR}
             y2={budgetY}
-            stroke="#7c828a"
+            stroke="var(--chart-axis)"
             strokeWidth="1.2"
             strokeDasharray="4 4"
           />
@@ -150,7 +149,7 @@ export function CashflowChart({
                   width={barW}
                   height={Math.max(0, baseLineY - incY)}
                   rx={4}
-                  fill="#d0d5dd"
+                  fill="var(--cf-income)"
                 />
                 <rect
                   className="cf-bar-anim"
@@ -160,7 +159,7 @@ export function CashflowChart({
                   width={barW}
                   height={Math.max(0, baseLineY - spY)}
                   rx={4}
-                  fill="#0a0b0d"
+                  fill="var(--cf-spent)"
                 />
                 <rect
                   className="cf-bar-anim"
@@ -170,13 +169,13 @@ export function CashflowChart({
                   width={barW}
                   height={Math.max(0, baseLineY - svY)}
                   rx={4}
-                  fill="#0052ff"
+                  fill="var(--cf-saved)"
                 />
                 <text
                   x={cx}
                   y={h - 6}
                   textAnchor="middle"
-                  fill="#7c828a"
+                  fill="var(--chart-axis)"
                   fontFamily="JetBrains Mono"
                   fontSize="11"
                 >

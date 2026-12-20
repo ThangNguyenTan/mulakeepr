@@ -1,21 +1,22 @@
 import { backupPayloadSchema } from "../domain/schemas";
+import type { CardEmailRecord, SavingsGoal, Transaction, Wallet } from "../domain/types";
 import { db, setPreference } from "./db";
 
-export async function exportBackupJson(): Promise<void> {
-  const [wallets, transactions, savingsGoals, cardRecords] = await Promise.all([
-    db.wallets.toArray(),
-    db.transactions.toArray(),
-    db.savingsGoals.toArray(),
-    db.cardRecords.toArray(),
-  ]);
+export interface ExportDataInput {
+  wallets: Wallet[];
+  transactions: Transaction[];
+  savingsGoals: SavingsGoal[];
+  cardRecords: CardEmailRecord[];
+}
 
+export async function exportBackupPayloadJson(data: ExportDataInput): Promise<void> {
   const payload = {
     version: 1 as const,
     exportedAt: Date.now(),
-    wallets,
-    transactions,
-    savingsGoals,
-    cardRecords,
+    wallets: data.wallets,
+    transactions: data.transactions,
+    savingsGoals: data.savingsGoals,
+    cardRecords: data.cardRecords,
   };
 
   const json = JSON.stringify(payload, null, 2);
@@ -44,7 +45,6 @@ export async function exportBackupJson(): Promise<void> {
       const writable = await handle.createWritable();
       await writable.write(json);
       await writable.close();
-      await setPreference("lastBackupAt", Date.now());
       return;
     } catch {
       // User canceled or unsupported; fall back to download
@@ -58,6 +58,17 @@ export async function exportBackupJson(): Promise<void> {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export async function exportBackupJson(): Promise<void> {
+  const [wallets, transactions, savingsGoals, cardRecords] = await Promise.all([
+    db.wallets.toArray(),
+    db.transactions.toArray(),
+    db.savingsGoals.toArray(),
+    db.cardRecords.toArray(),
+  ]);
+
+  await exportBackupPayloadJson({ wallets, transactions, savingsGoals, cardRecords });
   await setPreference("lastBackupAt", Date.now());
 }
 
@@ -86,10 +97,10 @@ export async function importBackupJson(rawText: string): Promise<number> {
   return parsed.transactions.length;
 }
 
-export async function exportTransactionsCsv(): Promise<void> {
-  const txns = await db.transactions.orderBy("date").reverse().toArray();
+export function exportTransactionsListCsv(txns: Transaction[]): void {
+  const sorted = [...txns].sort((a, b) => b.date.localeCompare(a.date));
   const header = "Date,Type,Wallet,Category,Note,Amount,VND_Amount";
-  const rows = txns.map((t) =>
+  const rows = sorted.map((t) =>
     [
       t.date,
       t.type,
@@ -109,4 +120,9 @@ export async function exportTransactionsCsv(): Promise<void> {
   a.download = `mulakeepr-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export async function exportTransactionsCsv(): Promise<void> {
+  const txns = await db.transactions.orderBy("date").reverse().toArray();
+  exportTransactionsListCsv(txns);
 }

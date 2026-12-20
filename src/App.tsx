@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
 import { parseBankEml } from "./domain/bankEmailParser";
 import {
   computeCategoryBreakdown,
@@ -8,24 +7,19 @@ import {
 } from "./domain/finance";
 import type {
   CardEmailRecord,
+  DailySummary,
   ExpenseCategory,
   MarketRates,
+  SavingsGoal,
+  Transaction,
   TransactionType,
-  UserPreferences,
 } from "./domain/types";
 import { I18nProvider } from "./i18n/I18nContext";
-import {
-  db,
-  DEFAULT_PREFERENCES,
-  getPreferences,
-  resetAllData,
-  seedDemoData,
-  seedEmptyDefaultsIfNeeded,
-  setPreference,
-} from "./storage/db";
-import { exportBackupJson, exportTransactionsCsv, importBackupJson } from "./storage/backup";
-import { loadMarketRates } from "./services/markets";
+import { DEFAULT_PREFERENCES } from "./storage/db";
+import { useAppStore } from "./storage/useAppStore";
+import { defaultGoldHistory, defaultUsdHistory, loadMarketRates } from "./services/markets";
 import { syncCardAlertsFromGmail } from "./services/gmail";
+import { AuthGate } from "./components/auth/AuthGate";
 import { TopNav } from "./components/layout/TopNav";
 import { NetWorthHero } from "./components/hero/NetWorthHero";
 import { StreetGoldCard } from "./components/hero/StreetGoldCard";
@@ -43,18 +37,12 @@ import { EntryModal } from "./components/modals/EntryModal";
 import { SumUpTodayModal } from "./components/modals/SumUpTodayModal";
 import { OnboardingModal } from "./components/modals/OnboardingModal";
 import { SettingsBackupModal } from "./components/modals/SettingsBackupModal";
+import { StatementVerifyModal } from "./components/modals/StatementVerifyModal";
+import type { CardBank } from "./domain/statementCycle";
 
 export function App() {
-  const wallets = useLiveQuery(() => db.wallets.toArray(), [], []);
-  const transactions = useLiveQuery(
-    () => db.transactions.orderBy("createdAt").reverse().toArray(),
-    [],
-    []
-  );
-  const goals = useLiveQuery(() => db.savingsGoals.orderBy("createdAt").toArray(), [], []);
-  const cardRecords = useLiveQuery(() => db.cardRecords.toArray(), [], []);
-  const customTips = useLiveQuery(() => db.customTips.toArray(), [], []);
-  const prefs = useLiveQuery(() => getPreferences(), [], DEFAULT_PREFERENCES);
+  const store = useAppStore();
+  const { wallets, transactions, goals, cardRecords, customTips, prefs } = store;
 
   const [rates, setRates] = useState<MarketRates>({
     streetBuyChi: DEFAULT_PREFERENCES.streetBuyChi,
@@ -63,8 +51,8 @@ export function App() {
     usdStreet: DEFAULT_PREFERENCES.usdStreet,
     usdUpdatedAt: Date.now(),
     usdSource: "cached",
-    goldHistory: [],
-    usdHistory: [],
+    goldHistory: defaultGoldHistory(DEFAULT_PREFERENCES.streetBuyChi),
+    usdHistory: defaultUsdHistory(26_075, DEFAULT_PREFERENCES.usdStreet),
   });
 
   const [entryModal, setEntryModal] = useState<{
@@ -76,6 +64,11 @@ export function App() {
   const [sumUpOpen, setSumUpOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [verifyStmt, setVerifyStmt] = useState<{
+    open: boolean;
+    month: string | "all";
+    bank: CardBank;
+  }>({ open: false, month: "all", bank: "Cake" });
   const [toast, setToast] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<{ x: number; y: number; html: string } | null>(null);
 
@@ -86,16 +79,18 @@ export function App() {
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2800);
   }, []);
 
-  // Initialize local DB & show Onboarding on first empty run
+  // Open Onboarding on first empty run once authenticated & data is loaded
   useEffect(() => {
-    void (async () => {
-      await seedEmptyDefaultsIfNeeded();
-      const currentPrefs = await getPreferences();
-      if (!currentPrefs.onboardingDone) {
-        setOnboardingOpen(true);
-      }
-    })();
-  }, []);
+    if (store.authState !== "authenticated" || store.dataLoading) return;
+    if (!prefs.onboardingDone) {
+      setOnboardingOpen(true);
+    }
+  }, [store.authState, store.dataLoading, prefs.onboardingDone]);
+
+  // Sync document theme attribute with user preference
+  useEffect(() => {
+    document.documentElement.dataset.theme = prefs.theme;
+  }, [prefs.theme]);
 
   // Load live / cached market rates
   useEffect(() => {
@@ -109,12 +104,14 @@ export function App() {
 
   // Keyboard shortcuts: N (new entry), H (hide balance), / (search), Esc (close modals)
   useEffect(() => {
+    if (store.authState !== "authenticated") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setEntryModal((s) => ({ ...s, open: false }));
         setSumUpOpen(false);
         setOnboardingOpen(false);
         setSettingsOpen(false);
+        setVerifyStmt((s) => ({ ...s, open: false }));
         return;
       }
       const tag = document.activeElement?.tagName;
@@ -123,7 +120,7 @@ export function App() {
         e.preventDefault();
         setEntryModal({ open: true, type: "expense", mode: "manual" });
       } else if (e.key.toLowerCase() === "h") {
-        void setPreference("hideBalance", !prefs.hideBalance);
+        void store.setPref("hideBalance", !prefs.hideBalance);
       } else if (e.key === "/") {
         e.preventDefault();
         searchRef.current?.focus();
@@ -131,7 +128,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [prefs.hideBalance]);
+  }, [store.authState, store.setPref, prefs.hideBalance]);
 
   const handleHoverTooltip = useCallback((evt: React.MouseEvent, html: string) => {
     const pad = 14;
@@ -184,7 +181,7 @@ export function App() {
         ? Number((payload.amountVnd / Math.max(1, rates.streetBuyChi)).toFixed(3))
         : payload.amountVnd;
 
-    await db.transactions.put({
+    await store.addTransaction({
       id: `tx-${Date.now()}`,
       type: payload.type,
       amount,
@@ -200,18 +197,13 @@ export function App() {
   };
 
   const handleImportEmlFiles = async (files: FileList) => {
-    let added = 0;
+    const parsedRecords: CardEmailRecord[] = [];
     for (const file of Array.from(files)) {
       const text = await file.text();
       const parsed = parseBankEml(text);
-      if (parsed) {
-        const existing = await db.cardRecords.get(parsed.id);
-        if (!existing) {
-          await db.cardRecords.put(parsed);
-          added++;
-        }
-      }
+      if (parsed) parsedRecords.push(parsed);
     }
+    const added = await store.importCardRecords(parsedRecords);
     showToast(
       added > 0
         ? prefs.lang === "vi"
@@ -223,7 +215,7 @@ export function App() {
     );
   };
 
-  const handleSyncGmail = async () => {
+  const handleSyncGmail = async (statementMonth: string | "all" = "all") => {
     if (!prefs.gmailClientId.trim()) {
       setSettingsOpen(true);
       showToast(
@@ -234,15 +226,9 @@ export function App() {
       return;
     }
     try {
-      const recs = await syncCardAlertsFromGmail(prefs.gmailClientId);
-      let added = 0;
-      for (const r of recs) {
-        const existing = await db.cardRecords.get(r.id);
-        if (!existing) {
-          await db.cardRecords.put(r);
-          added++;
-        }
-      }
+      const loginHint = (import.meta.env.VITE_GMAIL_HINT ?? "").trim() || undefined;
+      const recs = await syncCardAlertsFromGmail(prefs.gmailClientId, loginHint, statementMonth);
+      const added = await store.importCardRecords(recs);
       showToast(
         prefs.lang === "vi"
           ? `Đã đồng bộ ${added} giao dịch từ Gmail`
@@ -254,20 +240,7 @@ export function App() {
   };
 
   const handleLogCardRecord = async (rec: CardEmailRecord) => {
-    await db.transaction("rw", [db.cardRecords, db.transactions], async () => {
-      await db.cardRecords.update(rec.id, { logged: true });
-      await db.transactions.put({
-        id: `tx-card-${Date.now()}`,
-        type: "expense",
-        amount: rec.amount,
-        vndAmount: rec.amount,
-        walletId: rec.bank === "Cake" ? "cake" : "vpbank",
-        category: rec.category,
-        note: rec.merchant,
-        date: rec.dateIso,
-        createdAt: Date.now(),
-      });
-    });
+    await store.logCardRecord(rec);
     showToast(
       prefs.lang === "vi" ? `Đã ghi ${rec.merchant} vào sổ` : `Logged ${rec.merchant} to ledger`
     );
@@ -285,93 +258,110 @@ export function App() {
     verdictVi: string;
   }) => {
     const now = Date.now();
-    await db.transaction("rw", [db.transactions, db.dailySummaries], async () => {
-      if (p.food > 0) {
-        await db.transactions.put({
-          id: `su-food-${now}`,
-          type: "expense",
-          amount: p.food,
-          vndAmount: p.food,
-          walletId: "acb",
-          category: "Food & Dining",
-          note: p.note || "Daily Check-in: Food",
-          date: todayIso,
-          createdAt: now,
-        });
-      }
-      if (p.transport > 0) {
-        await db.transactions.put({
-          id: `su-tr-${now}`,
-          type: "expense",
-          amount: p.transport,
-          vndAmount: p.transport,
-          walletId: "acb",
-          category: "Transport",
-          note: p.note || "Daily Check-in: Transport",
-          date: todayIso,
-          createdAt: now + 1,
-        });
-      }
-      if (p.other > 0) {
-        await db.transactions.put({
-          id: `su-oth-${now}`,
-          type: "expense",
-          amount: p.other,
-          vndAmount: p.other,
-          walletId: "acb",
-          category: "Shopping",
-          note: p.note || "Daily Check-in: Other",
-          date: todayIso,
-          createdAt: now + 2,
-        });
-      }
-      if (p.savedToday > 0) {
-        await db.transactions.put({
-          id: `su-save-${now}`,
-          type: "savings_deposit",
-          amount: p.savedToday,
-          vndAmount: p.savedToday,
-          walletId: "acb",
-          targetWalletId: "savings",
-          note: "Daily Check-in: Saved",
-          date: todayIso,
-          createdAt: now + 3,
-        });
-      }
-      if (p.incomeToday > 0) {
-        await db.transactions.put({
-          id: `su-inc-${now}`,
-          type: "income",
-          amount: p.incomeToday,
-          vndAmount: p.incomeToday,
-          walletId: "acb",
-          note: "Daily Check-in: Income",
-          date: todayIso,
-          createdAt: now + 4,
-        });
-      }
-
-      await db.dailySummaries.put({
-        id: `su-${todayIso}`,
+    const txns: Transaction[] = [];
+    if (p.food > 0) {
+      txns.push({
+        id: `su-food-${now}`,
+        type: "expense",
+        amount: p.food,
+        vndAmount: p.food,
+        walletId: "acb",
+        category: "Food & Dining",
+        note: p.note || "Daily Check-in: Food",
         date: todayIso,
-        spentToday: p.food + p.transport + p.other,
-        savedToday: p.savedToday,
-        incomeToday: p.incomeToday,
-        liquidReconciled: p.liquidReconciled,
-        note: p.note,
-        verdictEn: p.verdictEn,
-        verdictVi: p.verdictVi,
         createdAt: now,
       });
-    });
+    }
+    if (p.transport > 0) {
+      txns.push({
+        id: `su-tr-${now}`,
+        type: "expense",
+        amount: p.transport,
+        vndAmount: p.transport,
+        walletId: "acb",
+        category: "Transport",
+        note: p.note || "Daily Check-in: Transport",
+        date: todayIso,
+        createdAt: now + 1,
+      });
+    }
+    if (p.other > 0) {
+      txns.push({
+        id: `su-oth-${now}`,
+        type: "expense",
+        amount: p.other,
+        vndAmount: p.other,
+        walletId: "acb",
+        category: "Shopping",
+        note: p.note || "Daily Check-in: Other",
+        date: todayIso,
+        createdAt: now + 2,
+      });
+    }
+    if (p.savedToday > 0) {
+      txns.push({
+        id: `su-save-${now}`,
+        type: "savings_deposit",
+        amount: p.savedToday,
+        vndAmount: p.savedToday,
+        walletId: "acb",
+        targetWalletId: "savings",
+        note: "Daily Check-in: Saved",
+        date: todayIso,
+        createdAt: now + 3,
+      });
+    }
+    if (p.incomeToday > 0) {
+      txns.push({
+        id: `su-inc-${now}`,
+        type: "income",
+        amount: p.incomeToday,
+        vndAmount: p.incomeToday,
+        walletId: "acb",
+        note: "Daily Check-in: Income",
+        date: todayIso,
+        createdAt: now + 4,
+      });
+    }
+
+    const summary: DailySummary = {
+      id: `su-${todayIso}`,
+      date: todayIso,
+      spentToday: p.food + p.transport + p.other,
+      savedToday: p.savedToday,
+      incomeToday: p.incomeToday,
+      liquidReconciled: p.liquidReconciled,
+      note: p.note,
+      verdictEn: p.verdictEn,
+      verdictVi: p.verdictVi,
+      createdAt: now,
+    };
+
+    await store.applySumUp(txns, summary);
     showToast(prefs.lang === "vi" ? "Đã cập nhật tổng kết hôm nay" : "Daily summary saved");
   };
+
+  if (store.cloudMode && store.authState !== "authenticated") {
+    return (
+      <I18nProvider
+        lang={prefs.lang}
+        setLang={(l) => {
+          void store.setPref("lang", l);
+        }}
+      >
+        <AuthGate
+          loading={store.authState === "loading"}
+          onGoogleCredential={store.signInWithGoogle}
+        />
+      </I18nProvider>
+    );
+  }
 
   return (
     <I18nProvider
       lang={prefs.lang}
       setLang={(l) => {
-        void setPreference("lang", l);
+        void store.setPref("lang", l);
       }}
     >
       {tooltip && (
@@ -385,17 +375,23 @@ export function App() {
       <header className="hero-band">
         <div className="container">
           <TopNav
+            theme={prefs.theme}
+            onToggleTheme={() =>
+              void store.setPref("theme", prefs.theme === "dark" ? "light" : "dark")
+            }
             hideBalance={prefs.hideBalance}
-            onToggleHideBalance={() => void setPreference("hideBalance", !prefs.hideBalance)}
+            onToggleHideBalance={() => void store.setPref("hideBalance", !prefs.hideBalance)}
             onOpenScan={() => setEntryModal({ open: true, type: "expense", mode: "ocr" })}
             onOpenSettings={() => setSettingsOpen(true)}
+            onSignOut={store.cloudMode ? () => void store.signOut() : undefined}
+            userEmail={store.user?.email}
           />
 
           <NetWorthHero
             nw={nw}
             stats={stats}
             nwUnit={prefs.nwUnit}
-            onChangeNwUnit={(u) => void setPreference("nwUnit", u)}
+            onChangeNwUnit={(u) => void store.setPref("nwUnit", u)}
             hideBalance={prefs.hideBalance}
             activeUsdRate={activeUsdRate}
             streetBuyChi={rates.streetBuyChi}
@@ -414,10 +410,9 @@ export function App() {
               streetSellChi={rates.streetSellChi}
               goldUnit={prefs.goldUnit}
               goldHistory={rates.goldHistory}
-              onChangeGoldUnit={(u) => void setPreference("goldUnit", u)}
+              onChangeGoldUnit={(u) => void store.setPref("goldUnit", u)}
               onSaveQuote={(buy, sell) => {
-                void setPreference("streetBuyChi", buy);
-                void setPreference("streetSellChi", sell);
+                void store.setPrefs({ streetBuyChi: buy, streetSellChi: sell });
                 showToast(
                   prefs.lang === "vi" ? "Đã cập nhật giá vàng chợ đen" : "Street gold quote updated"
                 );
@@ -432,7 +427,7 @@ export function App() {
               usdSource={rates.usdSource}
               usdMode={prefs.usdMode}
               usdHistory={rates.usdHistory}
-              onChangeUsdMode={(m) => void setPreference("usdMode", m)}
+              onChangeUsdMode={(m) => void store.setPref("usdMode", m)}
               onHoverTooltip={handleHoverTooltip}
               onLeaveTooltip={handleLeaveTooltip}
             />
@@ -467,7 +462,7 @@ export function App() {
                 wallets={wallets}
                 searchInputRef={searchRef}
                 onDeleteTransaction={(id) => {
-                  void db.transactions.delete(id);
+                  void store.deleteTransaction(id);
                 }}
               />
             </div>
@@ -481,9 +476,20 @@ export function App() {
               />
               <SavingsGoalsCard
                 goals={goals}
+                savingsVnd={nw.savingsVnd}
+                streetGoldChi={nw.streetGoldChi}
+                todayIso={todayIso}
                 onContribute={() =>
                   setEntryModal({ open: true, type: "savings_deposit", mode: "manual" })
                 }
+                onSaveGoal={async (goal) => {
+                  await store.saveGoal(goal);
+                  showToast(prefs.lang === "vi" ? "Đã lưu mục tiêu" : "Savings goal saved");
+                }}
+                onDeleteGoal={async (id) => {
+                  await store.deleteGoal(id);
+                  showToast(prefs.lang === "vi" ? "Đã xóa mục tiêu" : "Savings goal removed");
+                }}
               />
             </div>
           </div>
@@ -492,9 +498,16 @@ export function App() {
 
       <CardRecordsBand
         records={cardRecords}
+        todayIso={todayIso}
         onImportEmlFiles={handleImportEmlFiles}
         onSyncGmail={handleSyncGmail}
         onLogRecord={handleLogCardRecord}
+        onUpdateKind={async (id, kind) => {
+          await store.updateCardRecordKind(id, kind);
+        }}
+        onOpenVerifyStatement={(month, bank) => {
+          setVerifyStmt({ open: true, month, bank });
+        }}
       />
 
       <DailyTipBand
@@ -504,7 +517,7 @@ export function App() {
         savedTipIds={prefs.savedTipIds}
         customTips={customTips}
         onMarkDone={() => {
-          void setPreference("tipStreak", prefs.tipStreak + 1);
+          void store.setPref("tipStreak", prefs.tipStreak + 1);
           void handleAddEntry({
             type: "income",
             amountVnd: 150_000,
@@ -517,13 +530,13 @@ export function App() {
           const next = prefs.savedTipIds.includes(tipId)
             ? prefs.savedTipIds.filter((id) => id !== tipId)
             : [...prefs.savedTipIds, tipId];
-          void setPreference("savedTipIds", next);
+          void store.setPref("savedTipIds", next);
         }}
       />
 
       <Footer
         lastBackupAt={prefs.lastBackupAt}
-        onExportJson={() => void exportBackupJson()}
+        onExportJson={() => void store.exportJson()}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
@@ -554,34 +567,77 @@ export function App() {
 
       <OnboardingModal
         open={onboardingOpen}
+        wallets={wallets}
+        streetBuyChi={rates.streetBuyChi}
+        activeUsdRate={activeUsdRate}
+        monthlyBudget={prefs.monthlyBudget}
+        monthlySavingsTarget={prefs.monthlySavingsTarget}
         onClose={() => {
-          void setPreference("onboardingDone", true);
+          void store.setPref("onboardingDone", true);
           setOnboardingOpen(false);
         }}
         onLoadDemo={async () => {
-          await seedDemoData();
+          await store.loadDemo();
           showToast(prefs.lang === "vi" ? "Đã tải dữ liệu mẫu" : "Demo data loaded");
         }}
         onFinishSetup={async (d) => {
-          await db.wallets.bulkPut([
-            { id: "acb", name: "ACB", type: "bank", currency: "VND", initialBalance: d.acbBalance },
-            { id: "cake", name: "Cake Credit", type: "credit_card", currency: "VND", initialBalance: d.cakeDebt },
-            { id: "vpbank", name: "VPBank Credit", type: "credit_card", currency: "VND", initialBalance: d.vpbankDebt },
-            { id: "cash", name: "VND Cash", type: "cash", currency: "VND", initialBalance: d.cashBalance },
-            { id: "savings", name: "Savings Vault", type: "savings", currency: "VND", initialBalance: d.savingsBalance },
+          const now = Date.now();
+          const starterGoals: SavingsGoal[] = [
             {
-              id: "street_gold",
-              name: "Street Gold",
-              type: "street_gold",
-              currency: "CHI",
-              initialBalance: d.streetGoldChi,
-              costBasisVnd: d.streetGoldCostVnd,
+              id: "g-emergency",
+              nameEn: "Emergency Fund",
+              nameVi: "Quỹ dự phòng",
+              saved: d.savingsBalance,
+              target: Math.max(
+                d.savingsBalance + d.monthlySavingsTarget * 3,
+                d.monthlySavingsTarget * 6,
+                30_000_000
+              ),
+              unit: "VND",
+              createdAt: now,
             },
-            { id: "usd", name: "USD Stash", type: "usd", currency: "USD", initialBalance: d.usdHeld },
-          ]);
-          await setPreference("monthlyBudget", d.monthlyBudget);
-          await setPreference("monthlySavingsTarget", d.monthlySavingsTarget);
-          await setPreference("onboardingDone", true);
+          ];
+          if (d.goldGoalChi > 0 || d.streetGoldChi > 0) {
+            starterGoals.push({
+              id: "g-gold",
+              nameEn: "Gold Accumulation",
+              nameVi: "Tích lũy Vàng",
+              saved: d.streetGoldChi,
+              target: Math.max(d.goldGoalChi, d.streetGoldChi, 1),
+              unit: "CHI",
+              createdAt: now + 1,
+            });
+          }
+
+          await store.finishOnboarding({
+            wallets: [
+              { id: "acb", name: "ACB", type: "bank", currency: "VND", initialBalance: d.acbBalance },
+              { id: "cake", name: "Cake Credit", type: "credit_card", currency: "VND", initialBalance: d.cakeDebt },
+              { id: "vpbank", name: "VPBank Credit", type: "credit_card", currency: "VND", initialBalance: d.vpbankDebt },
+              { id: "cash", name: "VND Cash", type: "cash", currency: "VND", initialBalance: d.cashBalance },
+              { id: "savings", name: "Emergency Fund", type: "savings", currency: "VND", initialBalance: d.savingsBalance },
+              {
+                id: "street_gold",
+                name: "Street Gold",
+                type: "street_gold",
+                currency: "CHI",
+                initialBalance: d.streetGoldChi,
+                costBasisVnd: d.streetGoldCostVnd,
+              },
+              { id: "usd", name: "USD Stash", type: "usd", currency: "USD", initialBalance: d.usdHeld },
+            ],
+            prefUpdates: {
+              streetBuyChi: d.streetBuyChi,
+              ...(d.streetBuyChi >= prefs.streetSellChi
+                ? { streetSellChi: d.streetBuyChi + 370_000 }
+                : {}),
+              monthlyBudget: d.monthlyBudget,
+              monthlySavingsTarget: d.monthlySavingsTarget,
+              onboardingDone: true,
+            },
+            starterGoals,
+          });
+
           showToast(prefs.lang === "vi" ? "Đã lưu thiết lập ban đầu" : "Financial setup saved");
         }}
       />
@@ -591,23 +647,51 @@ export function App() {
         prefs={prefs}
         onClose={() => setSettingsOpen(false)}
         onSaveSettings={async (updates) => {
-          for (const [k, v] of Object.entries(updates)) {
-            await setPreference(k as keyof UserPreferences, v as never);
-          }
+          await store.setPrefs(updates);
           showToast(prefs.lang === "vi" ? "Đã lưu cài đặt" : "Settings saved");
         }}
-        onExportJson={exportBackupJson}
+        onExportJson={store.exportJson}
         onImportJson={async (txt) => {
-          const count = await importBackupJson(txt);
+          const count = await store.importJson(txt);
           showToast(
             prefs.lang === "vi" ? `Đã khôi phục ${count} giao dịch` : `Restored ${count} entries`
           );
         }}
-        onExportCsv={exportTransactionsCsv}
+        onExportCsv={store.exportCsv}
         onRerunOnboarding={() => setOnboardingOpen(true)}
         onResetAll={async () => {
-          await resetAllData();
-          showToast(prefs.lang === "vi" ? "Đã xóa dữ liệu cục bộ" : "Local data reset");
+          await store.resetAll();
+          showToast(
+            prefs.lang === "vi"
+              ? "Đã đặt lại dữ liệu"
+              : store.cloudMode
+                ? "Cloud data reset"
+                : "Local data reset"
+          );
+        }}
+      />
+
+      <StatementVerifyModal
+        open={verifyStmt.open}
+        records={cardRecords}
+        todayIso={todayIso}
+        initialBank={verifyStmt.bank}
+        initialMonth={verifyStmt.month}
+        onClose={() => setVerifyStmt((s) => ({ ...s, open: false }))}
+        onImportRecords={async (recs) => {
+          const added = await store.importCardRecords(recs);
+          showToast(
+            prefs.lang === "vi"
+              ? `Đã nhập ${added} giao dịch từ sao kê`
+              : `Imported ${added} record(s) from statement`
+          );
+          return added;
+        }}
+        onMarkKind={async (id, kind) => {
+          await store.updateCardRecordKind(id, kind);
+          showToast(
+            prefs.lang === "vi" ? "Đã cập nhật trạng thái giao dịch" : "Card record updated"
+          );
         }}
       />
 

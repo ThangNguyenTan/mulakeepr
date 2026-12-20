@@ -97,8 +97,10 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
   const padR = 24;
   const padT = 10;
   const padB = 22;
-  const minRaw = Math.min(...data.map((d) => d.street));
-  const maxRaw = Math.max(...data.map((d) => d.street));
+  const vals = data.map((d) => d.street);
+  const fallbackVal = streetBuyChi * mult;
+  const minRaw = vals.length > 0 ? Math.min(...vals) : fallbackVal;
+  const maxRaw = vals.length > 0 ? Math.max(...vals) : fallbackVal;
   const minV = minRaw - 150_000 * mult;
   const maxV = maxRaw + 150_000 * mult;
   const midV = (minV + maxV) / 2;
@@ -108,9 +110,12 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
   const yPos = (v: number) =>
     padT + (1 - (v - minV) / Math.max(1, maxV - minV)) * (h - padT - padB);
   const pts = data.map((d, i) => `${xPos(i).toFixed(1)},${yPos(d.street).toFixed(1)}`).join(" ");
-  const areaPts = `${xPos(0).toFixed(1)},${(h - padB).toFixed(1)} ${pts} ${xPos(
-    data.length - 1
-  ).toFixed(1)},${(h - padB).toFixed(1)}`;
+  const areaPts =
+    data.length > 0
+      ? `${xPos(0).toFixed(1)},${(h - padB).toFixed(1)} ${pts} ${xPos(
+          data.length - 1
+        ).toFixed(1)},${(h - padB).toFixed(1)}`
+      : "";
 
   return (
     <article className="dark-card">
@@ -274,8 +279,7 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
           <svg
             key={`${goldUnit}-${streetBuyChi}`}
             viewBox={`0 0 ${w} ${h}`}
-            width="100%"
-            height="auto"
+            style={{ width: "100%", height: "auto", display: "block" }}
             preserveAspectRatio="xMidYMid meet"
           >
             <defs>
@@ -337,21 +341,23 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
                 strokeDasharray="2 2"
               />
             )}
-            <g clipPath="url(#goldClip)">
-              <polygon
-                className="chart-area-anim"
-                points={areaPts}
-                fill="rgba(244, 176, 0, 0.10)"
-              />
-              <polyline
-                fill="none"
-                stroke="#f4b000"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={pts}
-              />
-            </g>
+            {data.length > 0 && (
+              <g clipPath="url(#goldClip)">
+                <polygon
+                  className="chart-area-anim"
+                  points={areaPts}
+                  fill="rgba(244, 176, 0, 0.10)"
+                />
+                <polyline
+                  fill="none"
+                  stroke="#f4b000"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={pts}
+                />
+              </g>
+            )}
             {data.map((d, i) => {
               const cx = xPos(i);
               const unitSuffix =

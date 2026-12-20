@@ -224,7 +224,7 @@ export function SumUpTodayModal({
                   padding: 16,
                   borderRadius: 16,
                   border: "1px solid var(--hairline)",
-                  background: "var(--canvas)",
+                  background: "var(--surface-soft)",
                 }}
               >
                 <div className="badge-light" style={{ marginBottom: 10 }}>

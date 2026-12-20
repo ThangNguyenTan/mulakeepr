@@ -48,8 +48,11 @@ class MulaKeeprDB extends Dexie {
 
 export const db = new MulaKeeprDB();
 
+const ENV_GMAIL_CLIENT_ID = (import.meta.env.VITE_GMAIL_CLIENT_ID ?? "").trim();
+
 export const DEFAULT_PREFERENCES: UserPreferences = {
   lang: "en",
+  theme: "dark",
   hideBalance: false,
   nwUnit: "VND",
   goldUnit: "CHI",
@@ -59,7 +62,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   usdStreet: 26_420,
   monthlyBudget: 15_000_000,
   monthlySavingsTarget: 10_000_000,
-  gmailClientId: "",
+  gmailClientId: ENV_GMAIL_CLIENT_ID,
   customGoldFeedUrl: "",
   onboardingDone: false,
   tipStreak: 0,
@@ -70,10 +73,14 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
 export async function getPreferences(): Promise<UserPreferences> {
   const rows = await db.preferences.toArray();
   const map = new Map(rows.map((r) => [r.key, r.value]));
-  return {
+  const merged = {
     ...DEFAULT_PREFERENCES,
     ...(Object.fromEntries(map) as Partial<UserPreferences>),
   };
+  if (!merged.gmailClientId && ENV_GMAIL_CLIENT_ID) {
+    merged.gmailClientId = ENV_GMAIL_CLIENT_ID;
+  }
+  return merged;
 }
 
 export async function setPreference<K extends keyof UserPreferences>(
@@ -92,7 +99,7 @@ export async function seedEmptyDefaultsIfNeeded(): Promise<void> {
     { id: "cake", name: "Cake Credit", type: "credit_card", currency: "VND", initialBalance: 0 },
     { id: "vpbank", name: "VPBank Credit", type: "credit_card", currency: "VND", initialBalance: 0 },
     { id: "cash", name: "VND Cash", type: "cash", currency: "VND", initialBalance: 0 },
-    { id: "savings", name: "Savings Vault", type: "savings", currency: "VND", initialBalance: 0 },
+    { id: "savings", name: "Emergency Fund", type: "savings", currency: "VND", initialBalance: 0 },
     { id: "street_gold", name: "Street Gold", type: "street_gold", currency: "CHI", initialBalance: 0, costBasisVnd: 0 },
     { id: "usd", name: "USD Stash", type: "usd", currency: "USD", initialBalance: 0 },
   ]);
@@ -114,7 +121,7 @@ export async function seedDemoData(): Promise<void> {
         { id: "cake", name: "Cake Credit", type: "credit_card", currency: "VND", initialBalance: 0 },
         { id: "vpbank", name: "VPBank Credit", type: "credit_card", currency: "VND", initialBalance: 0 },
         { id: "cash", name: "VND Cash", type: "cash", currency: "VND", initialBalance: 2_700_000 },
-        { id: "savings", name: "Savings Vault", type: "savings", currency: "VND", initialBalance: 71_000_000 },
+        { id: "savings", name: "Emergency Fund", type: "savings", currency: "VND", initialBalance: 71_000_000 },
         {
           id: "street_gold",
           name: "Street Gold",

@@ -192,7 +192,7 @@ export function EntryModal({
                     <div style={{ fontSize: 12, color: "var(--muted)" }}>{t("ocrBannerSub")}</div>
                   </div>
                 </div>
-                <span className="mono" style={{ fontSize: 12, color: "var(--primary)" }}>
+                <span className="mono" style={{ fontSize: 12, color: "var(--primary-text)" }}>
                   {t("ocrOpenLink")}
                 </span>
               </button>
@@ -281,7 +281,7 @@ export function EntryModal({
                       className={`select-chip wallet ${walletId === w.id ? "active" : ""}`}
                       onClick={() => setWalletId(w.id)}
                     >
-                      {w.name}
+                      {w.type === "savings" ? t("savingsLabel") : w.name}
                     </button>
                   ))}
                 </div>
@@ -339,7 +339,7 @@ export function EntryModal({
                     width: 44,
                     height: 44,
                     borderRadius: 9999,
-                    background: "var(--canvas)",
+                    background: "var(--surface-card)",
                     border: "1px solid var(--hairline)",
                     margin: "0 auto 12px",
                   }}
@@ -371,7 +371,7 @@ export function EntryModal({
                     }}
                   >
                     <span>{t("ocrScanningLabel")}</span>
-                    <span className="mono" style={{ color: "var(--primary)" }}>
+                    <span className="mono" style={{ color: "var(--primary-text)" }}>
                       {ocrProgress}%
                     </span>
                   </div>

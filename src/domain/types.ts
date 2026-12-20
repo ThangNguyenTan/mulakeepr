@@ -50,8 +50,11 @@ export interface SavingsGoal {
   saved: number;
   target: number;
   unit: "VND" | "CHI";
+  targetDate?: string; // YYYY-MM-DD
   createdAt: number;
 }
+
+export type CardRecordKind = "spend" | "refund" | "cancelled";
 
 export interface CardEmailRecord {
   id: string;
@@ -63,6 +66,7 @@ export interface CardEmailRecord {
   category: ExpenseCategory;
   channel: "ECOM" | "POS" | "Credit";
   amount: number;
+  kind?: CardRecordKind;
   messageId?: string;
   logged: boolean;
 }
@@ -104,6 +108,7 @@ export interface MarketRates {
 
 export interface UserPreferences {
   lang: "en" | "vi";
+  theme: "dark" | "light";
   hideBalance: boolean;
   nwUnit: "VND" | "USD" | "CHI";
   goldUnit: "CHI" | "LUONG";

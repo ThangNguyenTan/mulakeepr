@@ -1,18 +1,26 @@
-import { Eye, EyeOff, ScanLine, Settings } from "lucide-react";
+import { Eye, EyeOff, LogOut, Moon, ScanLine, Settings, Sun } from "lucide-react";
 import { useI18n } from "../../i18n/I18nContext";
 
 interface TopNavProps {
+  theme: "dark" | "light";
+  onToggleTheme: () => void;
   hideBalance: boolean;
   onToggleHideBalance: () => void;
   onOpenScan: () => void;
   onOpenSettings: () => void;
+  onSignOut?: () => void;
+  userEmail?: string;
 }
 
 export function TopNav({
+  theme,
+  onToggleTheme,
   hideBalance,
   onToggleHideBalance,
   onOpenScan,
   onOpenSettings,
+  onSignOut,
+  userEmail,
 }: TopNavProps) {
   const { lang, setLang, t } = useI18n();
 
@@ -56,6 +64,16 @@ export function TopNav({
 
         <button
           type="button"
+          className="icon-btn-dark"
+          onClick={onToggleTheme}
+          title={theme === "dark" ? t("switchToLight") : t("switchToDark")}
+          aria-label={theme === "dark" ? t("switchToLight") : t("switchToDark")}
+        >
+          {theme === "dark" ? <Sun size={18} strokeWidth={1.6} /> : <Moon size={18} strokeWidth={1.6} />}
+        </button>
+
+        <button
+          type="button"
           className={`icon-btn-dark ${hideBalance ? "active" : ""}`}
           onClick={onToggleHideBalance}
           title="Toggle balance mask (H)"
@@ -83,6 +101,18 @@ export function TopNav({
         >
           <Settings size={18} strokeWidth={1.6} />
         </button>
+
+        {onSignOut && (
+          <button
+            type="button"
+            className="icon-btn-dark"
+            onClick={onSignOut}
+            title={userEmail ? `${t("signOut")} (${userEmail})` : t("signOut")}
+            aria-label={t("signOut")}
+          >
+            <LogOut size={18} strokeWidth={1.6} />
+          </button>
+        )}
       </div>
     </nav>
   );

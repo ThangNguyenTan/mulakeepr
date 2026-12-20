@@ -238,3 +238,33 @@ export function summarizeDay(input: {
     verdictVi,
   };
 }
+
+export function computeGoalPace(
+  saved: number,
+  target: number,
+  targetDateIso: string,
+  todayIso: string
+): {
+  remaining: number;
+  daysLeft: number;
+  perMonth: number;
+  perWeek: number;
+} {
+  const remaining = Math.max(0, target - saved);
+  const targetMs = Date.parse(`${targetDateIso}T00:00:00Z`);
+  const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+  const daysLeft =
+    Number.isFinite(targetMs) && Number.isFinite(todayMs)
+      ? Math.max(1, Math.ceil((targetMs - todayMs) / 86_400_000))
+      : 30;
+
+  const perMonth = remaining > 0 ? Math.ceil(remaining / Math.max(1, daysLeft / 30.4375)) : 0;
+  const perWeek = remaining > 0 ? Math.ceil(remaining / Math.max(1, daysLeft / 7)) : 0;
+
+  return {
+    remaining,
+    daysLeft,
+    perMonth,
+    perWeek,
+  };
+}

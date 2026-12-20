@@ -81,7 +81,25 @@ export function NetWorthHero({
           </span>
           <span>·</span>
           <span>
-            {t("goldUsdLabel")} <strong>{hideBalance ? "***" : fmtCompact(nw.goldUsdVnd)}</strong>
+            {t("goldLabel")}{" "}
+            <strong>
+              {hideBalance
+                ? "***"
+                : `${nw.streetGoldChi.toLocaleString("en-US", {
+                    maximumFractionDigits: 3,
+                  })} ${lang === "vi" ? "chỉ" : "chi"}`}
+            </strong>
+          </span>
+          <span>·</span>
+          <span>
+            {t("usdLabel")}{" "}
+            <strong>
+              {hideBalance
+                ? "***"
+                : `$${nw.usdHeld.toLocaleString("en-US", {
+                    maximumFractionDigits: 2,
+                  })}`}
+            </strong>
           </span>
         </div>
 

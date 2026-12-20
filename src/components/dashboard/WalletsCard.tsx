@@ -62,6 +62,17 @@ export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardP
       };
     }
 
+    if (w.type === "savings") {
+      return {
+        id: w.id,
+        name: lang === "vi" ? "Quỹ dự phòng" : "Emergency Fund",
+        meta: lang === "vi" ? "Tiết kiệm · Dự phòng" : "Savings · Emergency Vault",
+        val: fmtVnd(bal, lang),
+        sub: "",
+        subCls: "",
+      };
+    }
+
     return {
       id: w.id,
       name: w.name,
@@ -70,13 +81,9 @@ export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardP
           ? lang === "vi"
             ? "Tài khoản chính"
             : "Primary Checking"
-          : w.type === "savings"
-            ? lang === "vi"
-              ? "Quỹ tiết kiệm"
-              : "Savings Vault"
-            : lang === "vi"
-              ? "Ví tiền mặt"
-              : "Physical Wallet",
+          : lang === "vi"
+            ? "Ví tiền mặt"
+            : "Physical Wallet",
       val: fmtVnd(bal, lang),
       sub: "",
       subCls: "",
@@ -84,15 +91,15 @@ export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardP
   });
 
   const segments = [
-    { labelEn: "Savings", labelVi: "Tiết kiệm", val: Math.max(0, nw.savingsVnd), color: "#0052ff" },
+    { labelEn: "Emergency Fund", labelVi: "Quỹ dự phòng", val: Math.max(0, nw.savingsVnd), color: "var(--cf-saved)" },
     {
       labelEn: "Street Gold",
       labelVi: "Vàng chợ đen",
       val: Math.max(0, nw.streetGoldValVnd),
-      color: "#f4b000",
+      color: "var(--accent-yellow)",
     },
-    { labelEn: "Cash & Bank", labelVi: "Tiền mặt/NH", val: Math.max(0, nw.liquidVnd), color: "#0a0b0d" },
-    { labelEn: "USD", labelVi: "USD", val: Math.max(0, nw.usdValVnd), color: "#a8b8cc" },
+    { labelEn: "Cash & Bank", labelVi: "Tiền mặt/NH", val: Math.max(0, nw.liquidVnd), color: "var(--alloc-cash)" },
+    { labelEn: "USD", labelVi: "USD", val: Math.max(0, nw.usdValVnd), color: "var(--alloc-usd)" },
   ];
   const total = segments.reduce((a, s) => a + s.val, 0) || 1;
 

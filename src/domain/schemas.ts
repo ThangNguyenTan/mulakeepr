@@ -31,6 +31,7 @@ export const savingsGoalSchema = z.object({
   saved: z.number().nonnegative(),
   target: z.number().positive(),
   unit: z.enum(["VND", "CHI"]),
+  targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   createdAt: z.number(),
 });
 
@@ -44,6 +45,7 @@ export const cardEmailRecordSchema = z.object({
   category: z.enum(["Food & Dining", "Housing & Bills", "Transport", "Shopping", "Health", "Other"]),
   channel: z.enum(["ECOM", "POS", "Credit"]),
   amount: z.number().positive(),
+  kind: z.enum(["spend", "refund", "cancelled"]).optional().default("spend"),
   messageId: z.string().optional(),
   logged: z.boolean(),
 });
