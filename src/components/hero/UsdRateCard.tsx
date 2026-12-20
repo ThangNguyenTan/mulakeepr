@@ -184,7 +184,11 @@ export const UsdRateCard = React.memo(function UsdRateCard({
             <span className="legend-item">
               <span
                 className="legend-line"
-                style={{ borderTop: "2px dashed rgba(255,255,255,0.65)", height: 0 }}
+                style={{
+                  height: 2,
+                  background:
+                    "repeating-linear-gradient(90deg, rgba(244,241,230,0.65) 0 4px, transparent 4px 7px)",
+                }}
               />
               <span>{t("streetMode")}</span>
             </span>

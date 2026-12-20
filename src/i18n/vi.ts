@@ -205,4 +205,16 @@ export const vi: Record<TranslationKeys, string> = {
   goalSavedLabel: "Đã tích lũy",
   goalDateLabel: "Ngày mục tiêu (Tùy chọn)",
   cancelBtn: "Hủy",
+  noBudgetSet: "Chưa đặt ngân sách",
+  editEntryTitle: "Sửa giao dịch",
+  updateWord: "Cập nhật",
+  undoBtn: "Hoàn tác",
+  entryUpdated: "Đã cập nhật giao dịch",
+  entryDeleted: "Đã xóa giao dịch",
+  entryRestored: "Đã khôi phục giao dịch",
+  sumUpWalletLabel: "Ví ghi các khoản hôm nay",
+  sumUpOtherCategoryLabel: "Danh mục cho chi tiêu khác",
+  loadDemoConfirm:
+    "Tải dữ liệu mẫu sẽ thay thế toàn bộ ví, giao dịch, mục tiêu và sao kê hiện có. Tiếp tục?",
+  resetConfirm: "Xóa toàn bộ dữ liệu? Không thể hoàn tác.",
 };

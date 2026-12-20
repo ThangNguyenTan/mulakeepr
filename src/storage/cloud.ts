@@ -31,6 +31,7 @@ export interface CloudSnapshot {
 
 export type CloudMutation =
   | { action: "add_transaction"; transaction: Transaction }
+  | { action: "update_transaction"; transaction: Transaction }
   | { action: "delete_transaction"; id: string }
   | { action: "put_wallets"; wallets: Wallet[] }
   | { action: "set_preferences"; updates: Partial<UserPreferences> }

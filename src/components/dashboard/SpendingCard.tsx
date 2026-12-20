@@ -4,6 +4,7 @@ import { useI18n } from "../../i18n/I18nContext";
 
 interface SpendingCardProps {
   categories: Array<{ category: ExpenseCategory; amount: number; pct: number }>;
+  hideBalance?: boolean;
 }
 
 const CAT_LABELS: Record<ExpenseCategory, { en: string; vi: string }> = {
@@ -15,7 +16,7 @@ const CAT_LABELS: Record<ExpenseCategory, { en: string; vi: string }> = {
   Other: { en: "Other", vi: "Khác" },
 };
 
-export function SpendingCard({ categories }: SpendingCardProps) {
+export function SpendingCard({ categories, hideBalance = false }: SpendingCardProps) {
   const { lang, t } = useI18n();
   const max = Math.max(1, ...categories.map((c) => c.amount));
 
@@ -49,7 +50,13 @@ export function SpendingCard({ categories }: SpendingCardProps) {
                   />
                 </div>
                 <span className="cat-amount">
-                  {fmtCompact(c.amount)} ₫<span className="cat-pct">{c.pct}%</span>
+                  {hideBalance ? (
+                    "******** ₫"
+                  ) : (
+                    <>
+                      {fmtCompact(c.amount)} ₫<span className="cat-pct">{c.pct}%</span>
+                    </>
+                  )}
                 </span>
               </div>
             );

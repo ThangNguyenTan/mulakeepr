@@ -29,6 +29,7 @@ interface StatementVerifyModalProps {
   todayIso: string;
   initialBank: CardBank;
   initialMonth: string | "all";
+  hideBalance?: boolean;
   onClose: () => void;
   onImportRecords: (records: CardEmailRecord[]) => Promise<number>;
   onMarkKind: (id: string, kind: CardRecordKind) => Promise<void>;
@@ -40,11 +41,13 @@ export function StatementVerifyModal({
   todayIso,
   initialBank,
   initialMonth,
+  hideBalance = false,
   onClose,
   onImportRecords,
   onMarkKind,
 }: StatementVerifyModalProps) {
   const { lang, t } = useI18n();
+  const money = (v: number) => (hideBalance ? "******** ₫" : fmtVnd(v, lang));
   const defaultMonth = getDefaultStatementMonth(todayIso);
   const [bank, setBank] = useState<CardBank>(initialBank);
   const [statementMonth, setStatementMonth] = useState<string>(
@@ -245,8 +248,7 @@ export function StatementVerifyModal({
                     width: 44,
                     height: 44,
                     borderRadius: 9999,
-                    background: "var(--surface-card)",
-                    border: "1px solid var(--hairline)",
+                    background: "var(--surface-strong)",
                     margin: "0 auto 10px",
                   }}
                 >
@@ -319,11 +321,11 @@ export function StatementVerifyModal({
               <div className="stmt-kpi-grid">
                 <div className="sumup-stat">
                   <div className="sumup-stat-label">{t("stmtNetLabel")}</div>
-                  <div className="sumup-stat-val">{fmtVnd(report.statementSummary.netSpend, lang)}</div>
+                  <div className="sumup-stat-val">{money(report.statementSummary.netSpend)}</div>
                 </div>
                 <div className="sumup-stat">
                   <div className="sumup-stat-label">{t("stmtEmailNetLabel")}</div>
-                  <div className="sumup-stat-val">{fmtVnd(report.emailSummary.netSpend, lang)}</div>
+                  <div className="sumup-stat-val">{money(report.emailSummary.netSpend)}</div>
                 </div>
                 <div className="sumup-stat">
                   <div className="sumup-stat-label">{t("stmtDiffLabel")}</div>
@@ -335,7 +337,7 @@ export function StatementVerifyModal({
                     <span>
                       {report.diffVnd === 0
                         ? t("stmtMatchedBadge")
-                        : `${report.diffVnd > 0 ? "+" : ""}${fmtVnd(report.diffVnd, lang)}`}
+                        : `${report.diffVnd > 0 ? "+" : ""}${money(report.diffVnd)}`}
                     </span>
                   </div>
                 </div>
@@ -371,7 +373,7 @@ export function StatementVerifyModal({
                         style={{ fontSize: 13 }}
                       >
                         {item.kind === "spend" ? "-" : "+"}
-                        {fmtVnd(item.amount, lang)}
+                        {money(item.amount)}
                       </span>
                     </div>
                   ))}
@@ -390,7 +392,7 @@ export function StatementVerifyModal({
                       <div style={{ minWidth: 0 }}>
                         <div className="asset-title">{rec.merchant}</div>
                         <div className="asset-meta">
-                          {rec.dateIso} · {fmtVnd(rec.amount, lang)}
+                          {rec.dateIso} · {money(rec.amount)}
                         </div>
                       </div>
                       {rec.kind !== "cancelled" && (
@@ -427,7 +429,7 @@ export function StatementVerifyModal({
                         style={{ fontSize: 13 }}
                       >
                         {m.statementItem.kind === "spend" ? "-" : "+"}
-                        {fmtVnd(m.statementItem.amount, lang)}
+                        {money(m.statementItem.amount)}
                       </span>
                     </div>
                   ))}

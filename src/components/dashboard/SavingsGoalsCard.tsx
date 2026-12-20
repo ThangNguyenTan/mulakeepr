@@ -10,6 +10,7 @@ interface SavingsGoalsCardProps {
   savingsVnd: number;
   streetGoldChi: number;
   todayIso: string;
+  hideBalance?: boolean;
   onContribute: () => void;
   onSaveGoal: (goal: SavingsGoal) => Promise<void>;
   onDeleteGoal: (id: string) => Promise<void>;
@@ -25,6 +26,7 @@ export function SavingsGoalsCard({
   savingsVnd,
   streetGoldChi,
   todayIso,
+  hideBalance = false,
   onContribute,
   onSaveGoal,
   onDeleteGoal,
@@ -259,8 +261,8 @@ export function SavingsGoalsCard({
               <div className="goal-top">
                 <div style={{ minWidth: 0 }}>
                   <div className="goal-name">{name}</div>
-                  <div className="goal-nums">{label}</div>
-                  {pace && pace.remaining > 0 && g.targetDate && (
+                  <div className="goal-nums">{hideBalance ? "********" : label}</div>
+                  {!hideBalance && pace && pace.remaining > 0 && g.targetDate && (
                     <div className="goal-pace">
                       {g.unit === "VND"
                         ? lang === "vi"

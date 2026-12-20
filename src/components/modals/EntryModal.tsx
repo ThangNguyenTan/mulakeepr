@@ -1,7 +1,12 @@
 import { Camera, ScanLine, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { fmtVnd } from "../../domain/format";
-import type { ExpenseCategory, TransactionType, Wallet } from "../../domain/types";
+import type {
+  ExpenseCategory,
+  Transaction,
+  TransactionType,
+  Wallet,
+} from "../../domain/types";
 import { useI18n } from "../../i18n/I18nContext";
 import { runLocalReceiptOcr } from "../../services/ocr";
 
@@ -12,6 +17,7 @@ interface EntryModalProps {
   wallets: Wallet[];
   streetBuyChi: number;
   usdRate: number;
+  initialTransaction?: Transaction | null;
   onClose: () => void;
   onSubmitEntry: (payload: {
     type: TransactionType;
@@ -38,16 +44,19 @@ export function EntryModal({
   initialType,
   initialMode,
   wallets,
+  initialTransaction = null,
   onClose,
   onSubmitEntry,
 }: EntryModalProps) {
   const { lang, t } = useI18n();
+  const isEditing = Boolean(initialTransaction);
   const [mode, setMode] = useState<"manual" | "ocr">(initialMode);
   const [entryType, setEntryType] = useState<TransactionType>(initialType);
   const [amountStr, setAmountStr] = useState("");
   const [note, setNote] = useState("");
   const [walletId, setWalletId] = useState("acb");
   const [category, setCategory] = useState<ExpenseCategory>("Food & Dining");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   const [ocrScanning, setOcrScanning] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
@@ -64,13 +73,22 @@ export function EntryModal({
 
   useEffect(() => {
     if (!open) return;
-    setMode(initialMode);
-    setEntryType(initialType);
+    const tx = initialTransaction;
+    setMode(tx ? "manual" : initialMode);
+    setEntryType(tx ? tx.type : initialType);
     setOcrResult(null);
-    if (initialMode === "manual") {
+    setAmountStr(tx ? String(tx.vndAmount) : "");
+    setNote(tx?.note ?? "");
+    setWalletId(
+      tx?.walletId ??
+        (wallets.some((w) => w.id === "acb") ? "acb" : wallets[0]?.id ?? "acb")
+    );
+    setCategory(tx?.category ?? "Food & Dining");
+    setDate(tx?.date ?? new Date().toISOString().slice(0, 10));
+    if (!tx && initialMode === "manual") {
       setTimeout(() => amountRef.current?.focus(), 100);
     }
-  }, [open, initialType, initialMode]);
+  }, [open, initialType, initialMode, initialTransaction]);
 
   const handleFile = async (file: File) => {
     setOcrScanning(true);
@@ -113,7 +131,7 @@ export function EntryModal({
     transfer: t("typeTransfer"),
     asset_trade: t("typeAsset"),
   };
-  const saveWord = lang === "vi" ? "Lưu" : "Save";
+  const saveWord = isEditing ? t("updateWord") : lang === "vi" ? "Lưu" : "Save";
   const submitLabel =
     amountNum > 0
       ? `${saveWord} ${typeLabels[entryType]} · ${fmtVnd(amountNum, lang)}`
@@ -122,7 +140,6 @@ export function EntryModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (amountNum <= 0 || !note.trim()) return;
-    const todayIso = new Date().toISOString().slice(0, 10);
     await onSubmitEntry({
       type: entryType,
       amountVnd: amountNum,
@@ -132,10 +149,12 @@ export function EntryModal({
           ? "savings"
           : entryType === "asset_trade"
             ? "street_gold"
-            : undefined,
+            : entryType === "transfer"
+              ? initialTransaction?.targetWalletId
+              : undefined,
       category: entryType === "expense" ? category : undefined,
       note: note.trim(),
-      date: todayIso,
+      date: date || new Date().toISOString().slice(0, 10),
     });
     setAmountStr("");
     setNote("");
@@ -147,26 +166,30 @@ export function EntryModal({
       <div className="sheet-backdrop" onClick={onClose} />
       <aside className="sheet" aria-label={t("sheetTitle")}>
         <div className="sheet-header">
-          <h2 className="sheet-title">{t("sheetTitle")}</h2>
+          <h2 className="sheet-title">
+            {isEditing ? t("editEntryTitle") : t("sheetTitle")}
+          </h2>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div className="segmented-light" style={{ height: 36 }}>
-              <button
-                type="button"
-                className={mode === "manual" ? "active" : ""}
-                style={{ height: 30, padding: "0 12px", fontSize: 12 }}
-                onClick={() => setMode("manual")}
-              >
-                {t("modeManual")}
-              </button>
-              <button
-                type="button"
-                className={mode === "ocr" ? "active" : ""}
-                style={{ height: 30, padding: "0 12px", fontSize: 12 }}
-                onClick={() => setMode("ocr")}
-              >
-                {t("modeOcr")}
-              </button>
-            </div>
+            {!isEditing && (
+              <div className="segmented-light" style={{ height: 36 }}>
+                <button
+                  type="button"
+                  className={mode === "manual" ? "active" : ""}
+                  style={{ height: 30, padding: "0 12px", fontSize: 12 }}
+                  onClick={() => setMode("manual")}
+                >
+                  {t("modeManual")}
+                </button>
+                <button
+                  type="button"
+                  className={mode === "ocr" ? "active" : ""}
+                  style={{ height: 30, padding: "0 12px", fontSize: 12 }}
+                  onClick={() => setMode("ocr")}
+                >
+                  {t("modeOcr")}
+                </button>
+              </div>
+            )}
             <button type="button" className="icon-btn-light" onClick={onClose} aria-label="Close">
               <X size={16} strokeWidth={1.8} />
             </button>
@@ -180,22 +203,26 @@ export function EntryModal({
               onSubmit={(e) => void handleSubmit(e)}
               style={{ display: "flex", flexDirection: "column", gap: 18 }}
             >
-              <button type="button" className="ocr-banner" onClick={() => setMode("ocr")}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span className="asset-circle light" aria-hidden="true">
-                    <ScanLine size={15} strokeWidth={1.7} />
-                  </span>
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
-                      {t("ocrBannerTitle")}
+              {!isEditing && (
+                <button type="button" className="ocr-banner" onClick={() => setMode("ocr")}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span className="asset-circle light" aria-hidden="true">
+                      <ScanLine size={15} strokeWidth={1.7} />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
+                        {t("ocrBannerTitle")}
+                      </div>
+                      <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                        {t("ocrBannerSub")}
+                      </div>
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--muted)" }}>{t("ocrBannerSub")}</div>
                   </div>
-                </div>
-                <span className="mono" style={{ fontSize: 12, color: "var(--primary-text)" }}>
-                  {t("ocrOpenLink")}
-                </span>
-              </button>
+                  <span className="mono" style={{ fontSize: 12, color: "var(--primary-text)" }}>
+                    {t("ocrOpenLink")}
+                  </span>
+                </button>
+              )}
 
               <div className="form-field">
                 <label>{t("typeLabel")}</label>
@@ -267,7 +294,14 @@ export function EntryModal({
                     onChange={(e) => setNote(e.target.value)}
                     required
                   />
-                  <span className="date-pill">{new Date().toISOString().slice(0, 10)}</span>
+                  <input
+                    id="entryDate"
+                    className="date-pill date-input"
+                    type="date"
+                    aria-label={lang === "vi" ? "Ngày giao dịch" : "Entry date"}
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
                 </div>
               </div>
 
@@ -339,8 +373,7 @@ export function EntryModal({
                     width: 44,
                     height: 44,
                     borderRadius: 9999,
-                    background: "var(--surface-card)",
-                    border: "1px solid var(--hairline)",
+                    background: "var(--surface-strong)",
                     margin: "0 auto 12px",
                   }}
                 >
@@ -358,7 +391,6 @@ export function EntryModal({
                     padding: 18,
                     borderRadius: 16,
                     background: "var(--surface-soft)",
-                    border: "1px solid var(--hairline)",
                   }}
                 >
                   <div
@@ -408,8 +440,8 @@ export function EntryModal({
                       display: "flex",
                       alignItems: "baseline",
                       justifyContent: "space-between",
-                      paddingTop: 10,
-                      borderTop: "1px solid var(--hairline-soft)",
+                      paddingTop: 12,
+                      marginTop: 2,
                     }}
                   >
                     <span style={{ fontSize: 12, color: "var(--muted)" }}>

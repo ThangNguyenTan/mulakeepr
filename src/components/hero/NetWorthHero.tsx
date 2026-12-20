@@ -47,7 +47,10 @@ export function NetWorthHero({
     return `${(nw.totalVnd / Math.max(1, streetBuyChi)).toFixed(2)} ${lang === "vi" ? "chỉ" : "chi"}`;
   };
 
-  const spentPct = Math.min(100, (stats.spentMonth / Math.max(1, monthlyBudget)) * 100);
+  const hasBudget = monthlyBudget > 0;
+  const spentPct = hasBudget
+    ? Math.min(100, (stats.spentMonth / Math.max(1, monthlyBudget)) * 100)
+    : 0;
   const savedPct = Math.min(100, (stats.savedMonth / Math.max(1, monthlySavingsTarget)) * 100);
 
   return (
@@ -126,9 +129,15 @@ export function NetWorthHero({
               <span className="tooltip-box">{t("spentTooltip")}</span>
             </button>
           </div>
-          <div className="kpi-num">{fmtVnd(stats.spentMonth, lang)}</div>
+          <div className="kpi-num">
+            {hideBalance ? "******** ₫" : fmtVnd(stats.spentMonth, lang)}
+          </div>
           <div className="kpi-delta dark-muted">
-            {Math.round(spentPct)}% / {fmtCompact(monthlyBudget)}
+            {!hasBudget
+              ? t("noBudgetSet")
+              : hideBalance
+                ? "*** / ***"
+                : `${Math.round(spentPct)}% / ${fmtCompact(monthlyBudget)}`}
           </div>
           <div className="bullet-track">
             <div className="bullet-fill" style={{ width: `${spentPct.toFixed(1)}%` }} />
@@ -144,9 +153,15 @@ export function NetWorthHero({
               <span className="tooltip-box">{t("savedTooltip")}</span>
             </button>
           </div>
-          <div className="kpi-num">{fmtVnd(stats.savedMonth, lang)}</div>
+          <div className="kpi-num">
+            {hideBalance ? "******** ₫" : fmtVnd(stats.savedMonth, lang)}
+          </div>
           <div className="kpi-delta up">
-            {stats.savingsRatePct}% {t("rateWord")}
+            {hideBalance
+              ? "*** %"
+              : stats.incomeMonth > 0
+                ? `${stats.savingsRatePct}% ${t("rateWord")}`
+                : "—"}
           </div>
           <div className="bullet-track">
             <div className="bullet-fill" style={{ width: `${savedPct.toFixed(1)}%` }} />
@@ -162,13 +177,18 @@ export function NetWorthHero({
               <span className="tooltip-box">{t("paceTooltip")}</span>
             </button>
           </div>
-          <div className="kpi-num">{fmtVnd(stats.safeDailyPace, lang)}</div>
+          <div className="kpi-num">
+            {hideBalance ? "******** ₫" : hasBudget ? fmtVnd(stats.safeDailyPace, lang) : "—"}
+          </div>
           <div className="kpi-delta dark-muted">
-            {stats.daysLeft}d {t("leftWord")}
+            {hasBudget ? `${stats.daysLeft}d ${t("leftWord")}` : t("noBudgetSet")}
           </div>
           <div className="bullet-track">
-            <div className="bullet-fill neutral" style={{ width: "58%" }} />
-            <div className="bullet-target" style={{ left: "58%" }} />
+            <div
+              className="bullet-fill neutral"
+              style={{ width: hasBudget ? "58%" : "0%" }}
+            />
+            <div className="bullet-target" style={{ left: hasBudget ? "58%" : "0%" }} />
           </div>
         </div>
       </div>

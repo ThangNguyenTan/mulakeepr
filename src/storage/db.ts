@@ -60,7 +60,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   streetBuyChi: 13_380_000,
   streetSellChi: 13_750_000,
   usdStreet: 26_420,
-  monthlyBudget: 15_000_000,
+  monthlyBudget: 0,
   monthlySavingsTarget: 10_000_000,
   gmailClientId: ENV_GMAIL_CLIENT_ID,
   customGoldFeedUrl: "",
@@ -272,6 +272,8 @@ export async function seedDemoData(): Promise<void> {
 
       await setPreference("onboardingDone", true);
       await setPreference("tipStreak", 4);
+      await setPreference("monthlyBudget", 15_000_000);
+      await setPreference("monthlySavingsTarget", 10_000_000);
     }
   );
 }

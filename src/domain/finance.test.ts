@@ -115,6 +115,46 @@ describe("finance domain engine", () => {
     expect(stats.spentMonth).toBe(500_000);
     expect(stats.savedMonth).toBe(11_875_000);
     expect(stats.daysLeft).toBe(19);
+    expect(stats.safeDailyPace).toBe(763_158);
+  });
+
+  it("never fabricates a safe daily pace when no monthly budget is set", () => {
+    const stats = computeMonthlyStats([], "2026-12", 0, 13, 31);
+    expect(stats.safeDailyPace).toBe(0);
+  });
+
+  it("computes a bounded savings rate from income instead of deposits", () => {
+    const base = {
+      type: "income" as const,
+      walletId: "acb",
+      note: "",
+      date: "2026-12-05",
+      createdAt: 1,
+    };
+    const txns: Transaction[] = [
+      { ...base, id: "inc", amount: 10_000_000, vndAmount: 10_000_000 },
+      { ...base, id: "spend", type: "expense", amount: 4_000_000, vndAmount: 4_000_000 },
+      {
+        ...base,
+        id: "big-deposit",
+        type: "savings_deposit",
+        amount: 80_000_000,
+        vndAmount: 80_000_000,
+      },
+    ];
+    expect(computeMonthlyStats(txns, "2026-12", 15_000_000, 13, 31).savingsRatePct).toBe(60);
+
+    const overspent = computeMonthlyStats(
+      [
+        ...txns,
+        { ...base, id: "spend2", type: "expense", amount: 20_000_000, vndAmount: 20_000_000 },
+      ],
+      "2026-12",
+      15_000_000,
+      13,
+      31
+    );
+    expect(overspent.savingsRatePct).toBe(0);
   });
 
   it("caps category breakdown to 5 + Other", () => {
@@ -137,6 +177,19 @@ describe("finance domain engine", () => {
     expect(res.underPace).toBe(true);
     expect(res.verdictEn).toContain("Solid day");
     expect(res.verdictVi).toContain("Ngày chi tiêu tốt");
+
+    const noBudget = summarizeDay({
+      spentToday: 0,
+      savedToday: 0,
+      safePaceBefore: 0,
+      spentMonthAfter: 0,
+      monthlyBudget: 0,
+      daysLeftAfter: 18,
+      goldValVnd: 0,
+      lang: "en",
+    });
+    expect(noBudget.newPace).toBe(0);
+    expect(noBudget.budgetPct).toBe(0);
   });
 
   it("computes laid-back monthly and weekly pace for dated savings goals", () => {

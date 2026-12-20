@@ -18,6 +18,7 @@ import { useI18n } from "../../i18n/I18nContext";
 interface CardRecordsBandProps {
   records: CardEmailRecord[];
   todayIso: string;
+  hideBalance?: boolean;
   onImportEmlFiles: (files: FileList) => Promise<void>;
   onSyncGmail: (statementMonth: string | "all") => Promise<void>;
   onLogRecord: (record: CardEmailRecord) => Promise<void>;
@@ -45,6 +46,7 @@ const NEXT_KIND: Record<CardRecordKind, CardRecordKind> = {
 export function CardRecordsBand({
   records,
   todayIso,
+  hideBalance = false,
   onImportEmlFiles,
   onSyncGmail,
   onLogRecord,
@@ -247,11 +249,13 @@ export function CardRecordsBand({
           <div className="records-stats">
             <div className="rec-stat-box">
               <div className="rec-stat-label">{t("totalCardSpend")}</div>
-              <div className={`rec-stat-val ${summaryAll.netSpend >= 0 ? "down" : "up"}`}>
-                {fmtVnd(summaryAll.netSpend, lang)}
+              <div className={`rec-stat-val ${hideBalance ? "" : summaryAll.netSpend >= 0 ? "down" : "up"}`}>
+                {hideBalance ? "******** ₫" : fmtVnd(summaryAll.netSpend, lang)}
               </div>
               <div className="rec-stat-sub">
-                {summaryAll.compensated > 0 ? (
+                {hideBalance && summaryAll.compensated > 0 ? (
+                  <span className="up">{t("compensatedLabel")} ******** ₫</span>
+                ) : summaryAll.compensated > 0 ? (
                   <span className="up">
                     {t("compensatedLabel")} -{fmtCompact(summaryAll.compensated)} ₫
                   </span>
@@ -267,11 +271,14 @@ export function CardRecordsBand({
               <div className="rec-stat-label">
                 Cake · {t("closesDay")} {CARD_CLOSING_DAY.Cake}
               </div>
-              <div className="rec-stat-val">{fmtVnd(summaryCake.netSpend, lang)}</div>
+              <div className="rec-stat-val">
+                {hideBalance ? "******** ₫" : fmtVnd(summaryCake.netSpend, lang)}
+              </div>
               <div className="rec-stat-sub">
                 {summaryCake.compensated > 0 ? (
                   <span className="up">
-                    {t("compensatedLabel")} -{fmtCompact(summaryCake.compensated)} ₫
+                    {t("compensatedLabel")}{" "}
+                    {hideBalance ? "******** ₫" : `-${fmtCompact(summaryCake.compensated)} ₫`}
                   </span>
                 ) : (
                   selectedMonth !== "all" && formatCycleRange(cakeWin.startIso, cakeWin.endIso, lang)
@@ -283,11 +290,14 @@ export function CardRecordsBand({
               <div className="rec-stat-label">
                 VPBank Z · {t("closesDay")} {CARD_CLOSING_DAY.VPBank}
               </div>
-              <div className="rec-stat-val">{fmtVnd(summaryVpb.netSpend, lang)}</div>
+              <div className="rec-stat-val">
+                {hideBalance ? "******** ₫" : fmtVnd(summaryVpb.netSpend, lang)}
+              </div>
               <div className="rec-stat-sub">
                 {summaryVpb.compensated > 0 ? (
                   <span className="up">
-                    {t("compensatedLabel")} -{fmtCompact(summaryVpb.compensated)} ₫
+                    {t("compensatedLabel")}{" "}
+                    {hideBalance ? "******** ₫" : `-${fmtCompact(summaryVpb.compensated)} ₫`}
                   </span>
                 ) : (
                   selectedMonth !== "all" && formatCycleRange(vpbWin.startIso, vpbWin.endIso, lang)
@@ -356,11 +366,10 @@ export function CardRecordsBand({
                           </span>
                         </td>
                         <td
-                          className={`mono ${isCredit ? "up" : "down"}`}
+                          className={`mono ${hideBalance ? "" : isCredit ? "up" : "down"}`}
                           style={{ textAlign: "right", whiteSpace: "nowrap" }}
                         >
-                          {isCredit ? "+" : "-"}
-                          {fmtVnd(r.amount, lang)}
+                          {hideBalance ? "******** ₫" : `${isCredit ? "+" : "-"}${fmtVnd(r.amount, lang)}`}
                         </td>
                         <td style={{ textAlign: "right" }}>
                           {r.logged ? (

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CircleDollarSign, PiggyBank, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleDollarSign, Pencil, PiggyBank, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { fmtVnd } from "../../domain/format";
 import type { Transaction, TransactionType, Wallet } from "../../domain/types";
@@ -8,14 +8,18 @@ interface LedgerCardProps {
   transactions: Transaction[];
   wallets: Wallet[];
   searchInputRef: React.RefObject<HTMLInputElement | null>;
+  hideBalance?: boolean;
   onDeleteTransaction: (id: string) => void;
+  onEditTransaction: (tx: Transaction) => void;
 }
 
 export function LedgerCard({
   transactions,
   wallets,
   searchInputRef,
+  hideBalance = false,
   onDeleteTransaction,
+  onEditTransaction,
 }: LedgerCardProps) {
   const { lang, t } = useI18n();
   const [filter, setFilter] = useState<"all" | TransactionType>("all");
@@ -80,9 +84,11 @@ export function LedgerCard({
         {filtered.slice(0, 12).map((tx) => {
           const isUp = tx.type === "income";
           const isDown = tx.type === "expense";
-          const colorCls = isUp ? "up" : isDown ? "down" : "";
+          const colorCls = hideBalance ? "" : isUp ? "up" : isDown ? "down" : "";
           const signedVnd = isUp ? tx.vndAmount : -tx.vndAmount;
-          const amtText = `${isUp ? "+" : ""}${fmtVnd(signedVnd, lang)}`;
+          const amtText = hideBalance
+            ? "******** ₫"
+            : `${isUp ? "+" : ""}${fmtVnd(signedVnd, lang)}`;
           const wName = walletMap.get(tx.walletId) ?? tx.walletId;
 
           const Icon =
@@ -112,20 +118,32 @@ export function LedgerCard({
                   <div className={`asset-amount ${colorCls}`}>{amtText}</div>
                   {tx.type === "asset_trade" && (
                     <div className="asset-sub muted">
-                      {tx.amount} {lang === "vi" ? "chỉ" : "chi"}
+                      {hideBalance ? "***" : tx.amount} {lang === "vi" ? "chỉ" : "chi"}
                     </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onDeleteTransaction(tx.id)}
-                  className="muted"
-                  style={{ width: 28, height: 28, display: "grid", placeItems: "center" }}
-                  title={lang === "vi" ? "Xóa giao dịch" : "Delete entry"}
-                  aria-label="Delete entry"
-                >
-                  <Trash2 size={14} strokeWidth={1.6} />
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                  <button
+                    type="button"
+                    onClick={() => onEditTransaction(tx)}
+                    className="muted"
+                    style={{ width: 32, height: 32, display: "grid", placeItems: "center" }}
+                    title={t("editEntryTitle")}
+                    aria-label={t("editEntryTitle")}
+                  >
+                    <Pencil size={14} strokeWidth={1.6} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteTransaction(tx.id)}
+                    className="muted"
+                    style={{ width: 32, height: 32, display: "grid", placeItems: "center" }}
+                    title={lang === "vi" ? "Xóa giao dịch" : "Delete entry"}
+                    aria-label="Delete entry"
+                  >
+                    <Trash2 size={14} strokeWidth={1.6} />
+                  </button>
+                </div>
               </div>
             </div>
           );

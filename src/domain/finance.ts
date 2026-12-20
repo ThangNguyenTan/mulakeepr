@@ -153,9 +153,16 @@ export function computeMonthlyStats(
   }
 
   const daysLeft = Math.max(1, daysInMonth - todayDayOfMonth + 1);
-  const safeDailyPace = Math.max(0, Math.round((monthlyBudget - spentMonth) / daysLeft));
-  const savingsRatePct =
-    incomeMonth > 0 ? Math.round((savedMonth / incomeMonth) * 1000) / 10 : 0;
+  // No budget set should never fabricate a spending allowance.
+  const safeDailyPace =
+    monthlyBudget > 0
+      ? Math.max(0, Math.round((monthlyBudget - spentMonth) / daysLeft))
+      : 0;
+  // Savings rate = share of this month's income not spent. Clamped to 0..100
+  // so deposits funded from existing savings cannot produce absurd rates.
+  const rawSavingsRate =
+    incomeMonth > 0 ? Math.round(((incomeMonth - spentMonth) / incomeMonth) * 1000) / 10 : 0;
+  const savingsRatePct = Math.max(0, Math.min(100, rawSavingsRate));
 
   return {
     spentMonth,
@@ -215,11 +222,17 @@ export function summarizeDay(input: {
 }) {
   const diffPace = input.safePaceBefore - input.spentToday;
   const underPace = diffPace >= 0;
-  const newPace = Math.max(
-    0,
-    Math.round((input.monthlyBudget - input.spentMonthAfter) / Math.max(1, input.daysLeftAfter))
-  );
-  const budgetPct = Math.round((input.spentMonthAfter / Math.max(1, input.monthlyBudget)) * 100);
+  const newPace =
+    input.monthlyBudget > 0
+      ? Math.max(
+          0,
+          Math.round((input.monthlyBudget - input.spentMonthAfter) / Math.max(1, input.daysLeftAfter))
+        )
+      : 0;
+  const budgetPct =
+    input.monthlyBudget > 0
+      ? Math.round((input.spentMonthAfter / input.monthlyBudget) * 100)
+      : 0;
 
   const verdictEn = underPace
     ? `Solid day — ${fmtVnd(diffPace, "en")} under your daily pace and ${fmtVnd(input.savedToday, "en")} saved.`

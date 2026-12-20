@@ -30,7 +30,7 @@ export function SettingsBackupModal({
   const [gmailClientId, setGmailClientId] = useState(prefs.gmailClientId);
   const [customGoldUrl, setCustomGoldUrl] = useState(prefs.customGoldFeedUrl);
   const [usdStreet, setUsdStreet] = useState(String(prefs.usdStreet));
-  const [budget, setBudget] = useState(String(prefs.monthlyBudget));
+  const [budget, setBudget] = useState(prefs.monthlyBudget > 0 ? String(prefs.monthlyBudget) : "");
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -38,18 +38,22 @@ export function SettingsBackupModal({
     setGmailClientId(prefs.gmailClientId);
     setCustomGoldUrl(prefs.customGoldFeedUrl);
     setUsdStreet(String(prefs.usdStreet));
-    setBudget(String(prefs.monthlyBudget));
+    setBudget(prefs.monthlyBudget > 0 ? String(prefs.monthlyBudget) : "");
   }, [open, prefs]);
 
   if (!open) return null;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedBudget = budget.trim() === "" ? 0 : Number(budget);
     await onSaveSettings({
       gmailClientId: gmailClientId.trim(),
       customGoldFeedUrl: customGoldUrl.trim(),
       usdStreet: Number(usdStreet) || prefs.usdStreet,
-      monthlyBudget: Number(budget) || prefs.monthlyBudget,
+      monthlyBudget:
+        Number.isFinite(parsedBudget) && parsedBudget >= 0
+          ? parsedBudget
+          : prefs.monthlyBudget,
     });
     onClose();
   };
@@ -92,6 +96,8 @@ export function SettingsBackupModal({
                 id="budgetInput"
                 className="text-input mono"
                 type="number"
+                min={0}
+                placeholder="0"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
               />
@@ -133,7 +139,6 @@ export function SettingsBackupModal({
           <div
             style={{
               paddingTop: 14,
-              borderTop: "1px solid var(--hairline-soft)",
               display: "flex",
               flexDirection: "column",
               gap: 10,
@@ -189,7 +194,11 @@ export function SettingsBackupModal({
               type="button"
               className="btn btn-sm btn-outline-light"
               style={{ color: "var(--semantic-down)" }}
-              onClick={() => void onResetAll().then(onClose)}
+              onClick={() => {
+                if (window.confirm(t("resetConfirm"))) {
+                  void onResetAll().then(onClose);
+                }
+              }}
             >
               {t("resetAllBtn")}
             </button>

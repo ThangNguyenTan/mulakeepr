@@ -9,9 +9,16 @@ interface WalletsCardProps {
   transactions: Transaction[];
   nw: NetWorthSummary;
   usdMode: "MARKET" | "STREET";
+  hideBalance?: boolean;
 }
 
-export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardProps) {
+export function WalletsCard({
+  wallets,
+  transactions,
+  nw,
+  usdMode,
+  hideBalance = false,
+}: WalletsCardProps) {
   const { lang, t } = useI18n();
 
   const rows = wallets.map((w) => {
@@ -22,21 +29,32 @@ export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardP
         nw.streetGoldCostVnd > 0 ? ((pnl / nw.streetGoldCostVnd) * 100).toFixed(1) : "0.0";
       return {
         id: w.id,
-        name:
-          lang === "vi"
+        name: hideBalance
+          ? lang === "vi"
+            ? "Vàng chợ đen"
+            : "Street Gold"
+          : lang === "vi"
             ? `Vàng chợ đen (${bal.toFixed(2).replace(/\.00$/, "")} chỉ)`
             : `Street Gold (${bal.toFixed(2).replace(/\.00$/, "")} chi)`,
         meta: lang === "vi" ? "Giá mua chợ đen" : "Street Buy rate",
-        val: fmtVnd(nw.streetGoldValVnd, lang),
-        sub: `${pnl >= 0 ? "+" : ""}${fmtVnd(pnl, lang)} (${pct}%)`,
-        subCls: pnl >= 0 ? "up" : "down",
+        val: hideBalance ? "******** ₫" : fmtVnd(nw.streetGoldValVnd, lang),
+        sub: hideBalance
+          ? "********"
+          : `${pnl >= 0 ? "+" : ""}${fmtVnd(pnl, lang)} (${pct}%)`,
+        subCls: hideBalance ? "" : pnl >= 0 ? "up" : "down",
       };
     }
 
     if (w.type === "usd") {
       return {
         id: w.id,
-        name: lang === "vi" ? `Tiền USD ($${bal})` : `USD Stash ($${bal})`,
+        name: hideBalance
+          ? lang === "vi"
+            ? "Tiền USD"
+            : "USD Stash"
+          : lang === "vi"
+            ? `Tiền USD ($${bal})`
+            : `USD Stash ($${bal})`,
         meta:
           lang === "vi"
             ? usdMode === "MARKET"
@@ -45,7 +63,7 @@ export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardP
             : usdMode === "MARKET"
               ? "Market FX"
               : "Street FX",
-        val: fmtVnd(nw.usdValVnd, lang),
+        val: hideBalance ? "******** ₫" : fmtVnd(nw.usdValVnd, lang),
         sub: "",
         subCls: "",
       };
@@ -56,9 +74,13 @@ export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardP
         id: w.id,
         name: w.name,
         meta: lang === "vi" ? "Dư nợ thẻ tín dụng" : "Credit Card Balance",
-        val: bal > 0 ? `-${fmtVnd(bal, lang)}` : fmtVnd(0, lang),
+        val: hideBalance
+          ? "******** ₫"
+          : bal > 0
+            ? `-${fmtVnd(bal, lang)}`
+            : fmtVnd(0, lang),
         sub: "",
-        subCls: bal > 0 ? "down" : "",
+        subCls: hideBalance || bal <= 0 ? "" : "down",
       };
     }
 
@@ -67,7 +89,7 @@ export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardP
         id: w.id,
         name: lang === "vi" ? "Quỹ dự phòng" : "Emergency Fund",
         meta: lang === "vi" ? "Tiết kiệm · Dự phòng" : "Savings · Emergency Vault",
-        val: fmtVnd(bal, lang),
+        val: hideBalance ? "******** ₫" : fmtVnd(bal, lang),
         sub: "",
         subCls: "",
       };
@@ -84,7 +106,7 @@ export function WalletsCard({ wallets, transactions, nw, usdMode }: WalletsCardP
           : lang === "vi"
             ? "Ví tiền mặt"
             : "Physical Wallet",
-      val: fmtVnd(bal, lang),
+      val: hideBalance ? "******** ₫" : fmtVnd(bal, lang),
       sub: "",
       subCls: "",
     };

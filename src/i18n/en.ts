@@ -203,6 +203,18 @@ export const en = {
   goalSavedLabel: "Saved So Far",
   goalDateLabel: "Target Date (Optional)",
   cancelBtn: "Cancel",
+  noBudgetSet: "No budget set",
+  editEntryTitle: "Edit Entry",
+  updateWord: "Update",
+  undoBtn: "Undo",
+  entryUpdated: "Entry updated",
+  entryDeleted: "Entry deleted",
+  entryRestored: "Entry restored",
+  sumUpWalletLabel: "Wallet for today's entries",
+  sumUpOtherCategoryLabel: "Category for Other spending",
+  loadDemoConfirm:
+    "Loading demo data will replace your existing wallets, transactions, goals, and card records. Continue?",
+  resetConfirm: "Reset all data? This cannot be undone.",
 } as const;
 
 export type TranslationKeys = keyof typeof en;

@@ -139,10 +139,10 @@ export function NetWorthChart({
         <span className="chart-kpi-val">
           {hideBalance ? "******** ₫" : fmtVnd(last, lang)}
         </span>
-        <span className={`mono ${diff >= 0 ? "up" : "down"}`} style={{ fontSize: 14 }}>
-          {diff >= 0 ? "+" : ""}
-          {fmtVnd(diff, lang)} ({diff >= 0 ? "+" : ""}
-          {pct}%)
+        <span className={`mono ${hideBalance ? "" : diff >= 0 ? "up" : "down"}`} style={{ fontSize: 14 }}>
+          {hideBalance
+            ? "******** (***%)"
+            : `${diff >= 0 ? "+" : ""}${fmtVnd(diff, lang)} (${diff >= 0 ? "+" : ""}${pct}%)`}
         </span>
       </div>
 
@@ -182,7 +182,7 @@ export function NetWorthChart({
                 fontFamily="JetBrains Mono"
                 fontSize="11"
               >
-                {Math.round(tk / 1_000_000)}M
+                {hideBalance ? "***" : `${Math.round(tk / 1_000_000)}M`}
               </text>
             </g>
           ))}
@@ -246,7 +246,10 @@ export function NetWorthChart({
                     setHoverX(cx);
                     onHoverTooltip(
                       e,
-                      `<div class="mono" style="color:#a8acb3;margin-bottom:2px;">${s.label}</div>
+                      hideBalance
+                        ? `<div class="mono" style="color:#a8acb3;margin-bottom:2px;">${s.label}</div>
+                      <div><strong class="mono">******** ₫</strong></div>`
+                        : `<div class="mono" style="color:#a8acb3;margin-bottom:2px;">${s.label}</div>
                       <div><strong class="mono">${fmtVnd(s.val, lang)}</strong></div>`
                     );
                   }}

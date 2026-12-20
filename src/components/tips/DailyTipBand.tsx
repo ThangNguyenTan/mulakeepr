@@ -8,8 +8,10 @@ interface DailyTipBandProps {
   todayIso: string;
   streak: number;
   safeDailyPace: number;
+  hasBudget?: boolean;
   savedTipIds: string[];
   customTips: CustomTip[];
+  hideBalance?: boolean;
   onMarkDone: () => void;
   onToggleSaveTip: (tipId: string) => void;
 }
@@ -18,8 +20,10 @@ export function DailyTipBand({
   todayIso,
   streak,
   safeDailyPace,
+  hasBudget = true,
   savedTipIds,
   customTips,
+  hideBalance = false,
   onMarkDone,
   onToggleSaveTip,
 }: DailyTipBandProps) {
@@ -58,9 +62,15 @@ export function DailyTipBand({
               </span>
             </div>
             <span className="mono up" style={{ fontSize: 13 }}>
-              {lang === "vi"
-                ? `Còn ${fmtCompact(safeDailyPace)} ₫/ngày`
-                : `${fmtCompact(safeDailyPace)} ₫/day left`}
+              {hideBalance
+                ? lang === "vi"
+                  ? "Còn ******** ₫/ngày"
+                  : "******** ₫/day left"
+                : !hasBudget
+                  ? t("noBudgetSet")
+                  : lang === "vi"
+                    ? `Còn ${fmtCompact(safeDailyPace)} ₫/ngày`
+                    : `${fmtCompact(safeDailyPace)} ₫/day left`}
             </span>
           </div>
 

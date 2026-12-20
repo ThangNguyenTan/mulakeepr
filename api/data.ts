@@ -34,6 +34,10 @@ const actionSchema = z.discriminatedUnion("action", [
     transaction: transactionSchema,
   }),
   z.object({
+    action: z.literal("update_transaction"),
+    transaction: transactionSchema,
+  }),
+  z.object({
     action: z.literal("delete_transaction"),
     id: z.string().min(1),
   }),
@@ -144,6 +148,23 @@ export async function POST(request: Request): Promise<Response> {
             note = EXCLUDED.note,
             date = EXCLUDED.date,
             created_at = EXCLUDED.created_at
+        `;
+        break;
+      }
+
+      case "update_transaction": {
+        const t = data.transaction;
+        await sql`
+          UPDATE transactions
+          SET type = ${t.type},
+              amount = ${t.amount},
+              vnd_amount = ${t.vndAmount},
+              wallet_id = ${t.walletId},
+              target_wallet_id = ${t.targetWalletId ?? null},
+              category = ${t.category ?? null},
+              note = ${t.note},
+              date = ${t.date}
+          WHERE id = ${t.id}
         `;
         break;
       }
@@ -353,6 +374,14 @@ export async function POST(request: Request): Promise<Response> {
           `,
           sql`
             INSERT INTO preferences (key, value) VALUES ('tipStreak', '4'::jsonb)
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+          `,
+          sql`
+            INSERT INTO preferences (key, value) VALUES ('monthlyBudget', '15000000'::jsonb)
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+          `,
+          sql`
+            INSERT INTO preferences (key, value) VALUES ('monthlySavingsTarget', '10000000'::jsonb)
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
           `,
         ]);

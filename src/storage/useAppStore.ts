@@ -205,6 +205,15 @@ export function useAppStore() {
     setCloudData(res.snapshot);
   }, []);
 
+  const updateTransaction = useCallback(async (tx: Transaction) => {
+    if (!IS_CLOUD_MODE) {
+      await db.transactions.put(tx);
+      return;
+    }
+    const res = await mutateCloudData({ action: "update_transaction", transaction: tx });
+    setCloudData(res.snapshot);
+  }, []);
+
   const importCardRecords = useCallback(async (records: CardEmailRecord[]): Promise<number> => {
     if (!IS_CLOUD_MODE) {
       let added = 0;
@@ -421,6 +430,7 @@ export function useAppStore() {
     setPrefs,
     addTransaction,
     deleteTransaction,
+    updateTransaction,
     importCardRecords,
     updateCardRecordKind,
     logCardRecord,

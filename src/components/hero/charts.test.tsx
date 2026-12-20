@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../../i18n/I18nContext";
 import { CashflowChart } from "../charts/CashflowChart";
@@ -76,6 +76,50 @@ describe("SVG chart safety", () => {
       const val = text.getAttribute("y");
       expect(val).not.toContain("NaN");
       expect(val).not.toContain("Infinity");
+    }
+  });
+
+  it("masks chart values, axis ticks, and hover tooltips when hideBalance is on", () => {
+    const noop = () => {};
+    const tooltip = vi.fn();
+
+    const { container } = render(
+      <I18nProvider lang="en" setLang={noop}>
+        <NetWorthChart
+          currentNetWorthVnd={150_000_000}
+          hideBalance
+          onHoverTooltip={tooltip}
+          onLeaveTooltip={noop}
+        />
+        <CashflowChart
+          currentSpent={5_000_000}
+          currentSaved={3_000_000}
+          currentIncome={10_000_000}
+          monthlyBudget={15_000_000}
+          hideBalance
+          onHoverTooltip={tooltip}
+          onLeaveTooltip={noop}
+        />
+      </I18nProvider>
+    );
+
+    expect(container.textContent).toContain("******** ₫");
+    expect(container.textContent).toContain("******** (***%)");
+    expect(container.textContent).not.toContain("150");
+    for (const text of container.querySelectorAll("svg text")) {
+      expect(text.textContent).not.toMatch(/^\d+M$/);
+    }
+
+    const hoverTargets = container.querySelectorAll("rect[style*='crosshair'], .cf-group");
+    expect(hoverTargets.length).toBeGreaterThan(0);
+    for (const target of hoverTargets) {
+      fireEvent.mouseMove(target, { clientX: 100, clientY: 100 });
+    }
+    for (const [, html] of tooltip.mock.calls) {
+      expect(html).toContain("******** ₫");
+      expect(html).not.toContain("150,000,000");
+      expect(html).not.toContain("10,000,000");
+      expect(html).not.toContain("30M");
     }
   });
 });

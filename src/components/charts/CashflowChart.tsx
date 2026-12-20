@@ -7,6 +7,7 @@ interface CashflowChartProps {
   currentSaved: number;
   currentIncome: number;
   monthlyBudget: number;
+  hideBalance?: boolean;
   onHoverTooltip: (evt: React.MouseEvent, html: string) => void;
   onLeaveTooltip: () => void;
 }
@@ -16,6 +17,7 @@ export function CashflowChart({
   currentSaved,
   currentIncome,
   monthlyBudget,
+  hideBalance = false,
   onHoverTooltip,
   onLeaveTooltip,
 }: CashflowChartProps) {
@@ -98,7 +100,7 @@ export function CashflowChart({
                 fontFamily="JetBrains Mono"
                 fontSize="11"
               >
-                {tk === 0 ? "0" : `${tk / 1_000_000}M`}
+                {hideBalance ? "***" : tk === 0 ? "0" : `${tk / 1_000_000}M`}
               </text>
             </g>
           ))}
@@ -130,10 +132,10 @@ export function CashflowChart({
                   setHoveredIdx(i);
                   onHoverTooltip(
                     e,
-                    `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${label} · ${rate}% ${savedWord}</div>
-                    <div><span style="color:#d0d5dd;">●</span> ${t("cfIncome")}: <strong class="mono">${fmtCompact(m.income)} ₫</strong></div>
-                    <div><span style="color:#ffffff;">●</span> ${t("cfSpent")}: <strong class="mono">${fmtCompact(m.spent)} ₫</strong></div>
-                    <div><span style="color:#6ea1ff;">●</span> ${t("cfSaved")}: <strong class="mono">${fmtCompact(m.saved)} ₫</strong></div>`
+                    `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${label} · ${hideBalance ? "***" : rate}% ${savedWord}</div>
+                    <div><span style="color:#d0d5dd;">●</span> ${t("cfIncome")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.income)} ₫`}</strong></div>
+                    <div><span style="color:#ffffff;">●</span> ${t("cfSpent")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.spent)} ₫`}</strong></div>
+                    <div><span style="color:#6ea1ff;">●</span> ${t("cfSaved")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.saved)} ₫`}</strong></div>`
                   );
                 }}
                 onMouseLeave={() => {

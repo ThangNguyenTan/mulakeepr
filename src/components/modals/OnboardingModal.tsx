@@ -12,7 +12,7 @@ interface OnboardingModalProps {
   monthlyBudget: number;
   monthlySavingsTarget: number;
   onClose: () => void;
-  onLoadDemo: () => Promise<void>;
+  onLoadDemo: () => Promise<boolean>;
   onFinishSetup: (data: {
     acbBalance: number;
     cashBalance: number;
@@ -63,7 +63,9 @@ export function OnboardingModal({
   const [goldBuyPrice, setGoldBuyPrice] = useState(() => formatWithCommas(String(streetBuyChi), false));
   const [goldCost, setGoldCost] = useState("");
   const [usdHeld, setUsdHeld] = useState("");
-  const [budget, setBudget] = useState(() => formatWithCommas(String(monthlyBudget), false));
+  const [budget, setBudget] = useState(() =>
+    formatWithCommas(String(monthlyBudget > 0 ? monthlyBudget : 15_000_000), false)
+  );
   const [saveTarget, setSaveTarget] = useState(() =>
     formatWithCommas(String(monthlySavingsTarget), false)
   );
@@ -104,7 +106,7 @@ export function OnboardingModal({
     }
 
     setGoldBuyPrice(formatWithCommas(String(streetBuyChi), false));
-    setBudget(formatWithCommas(String(monthlyBudget), false));
+    setBudget(formatWithCommas(String(monthlyBudget > 0 ? monthlyBudget : 15_000_000), false));
     setSaveTarget(formatWithCommas(String(monthlySavingsTarget), false));
     setGoldGoalChi("5");
   }, [open, wallets, streetBuyChi, monthlyBudget, monthlySavingsTarget]);
@@ -489,7 +491,6 @@ export function OnboardingModal({
           <div
             style={{
               paddingTop: 12,
-              borderTop: "1px solid var(--hairline-soft)",
               display: "flex",
               justifyContent: "space-between",
               gap: 10,
@@ -499,7 +500,9 @@ export function OnboardingModal({
               type="button"
               className="btn btn-sm btn-secondary-light"
               onClick={() => {
-                void onLoadDemo().then(onClose);
+                void onLoadDemo().then((loaded) => {
+                  if (loaded) onClose();
+                });
               }}
             >
               {t("loadDemoBtn")}
