@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeftRight, DollarSign } from "lucide-react";
 import { fmtVnd, formatWithCommas, parseFormattedNumber } from "../../domain/format";
 import { useI18n } from "../../i18n/I18nContext";
+import { MarketTrendSvg } from "./MarketTrendSvg";
 
 interface UsdRateCardProps {
   usdMarket: number;
@@ -30,7 +31,6 @@ export const UsdRateCard = React.memo(function UsdRateCard({
   const [usdVal, setUsdVal] = useState("100");
   const [vndVal, setVndVal] = useState(() => Math.round(100 * activeRate).toLocaleString("en-US"));
   const [lastEdited, setLastEdited] = useState<"USD" | "VND">("USD");
-  const [hoverX, setHoverX] = useState<number | null>(null);
 
   useEffect(() => {
     if (lastEdited === "USD") {
@@ -65,30 +65,6 @@ export const UsdRateCard = React.memo(function UsdRateCard({
         : ""
     );
   };
-
-  const w = 520;
-  const h = 118;
-  const padL = 44;
-  const padR = 24;
-  const padT = 10;
-  const padB = 22;
-  const allVals = usdHistory.flatMap((d) => [d.market, d.street]);
-  const fallbackVals = [usdMarket, usdStreet];
-  const safeVals = allVals.length > 0 ? allVals : fallbackVals;
-  const minV = Math.min(...safeVals) - 150;
-  const maxV = Math.max(...safeVals) + 150;
-  const ticks = [minV + 100, (minV + maxV) / 2, maxV - 100];
-
-  const xPos = (i: number) =>
-    padL + (i / Math.max(1, usdHistory.length - 1)) * (w - padL - padR);
-  const yPos = (v: number) =>
-    padT + (1 - (v - minV) / Math.max(1, maxV - minV)) * (h - padT - padB);
-  const mPts = usdHistory
-    .map((d, i) => `${xPos(i).toFixed(1)},${yPos(d.market).toFixed(1)}`)
-    .join(" ");
-  const sPts = usdHistory
-    .map((d, i) => `${xPos(i).toFixed(1)},${yPos(d.street).toFixed(1)}`)
-    .join(" ");
 
   return (
     <article className="dark-card">
@@ -194,139 +170,38 @@ export const UsdRateCard = React.memo(function UsdRateCard({
             </span>
           </div>
         </div>
-        <div className="chart-shell">
-          <svg
-            key={`${usdMarket}-${usdStreet}`}
-            viewBox={`0 0 ${w} ${h}`}
-            style={{ width: "100%", height: "auto", display: "block" }}
-            preserveAspectRatio="xMidYMid meet"
-          >
-            <defs>
-              <clipPath id="usdClip">
-                <rect
-                  className="clip-reveal-rect"
-                  x={padL - 4}
-                  y={0}
-                  width={w - padL - padR + 8}
-                  height={h}
-                />
-              </clipPath>
-            </defs>
-            {ticks.map((tk, idx) => (
-              <g key={idx}>
-                <line
-                  x1={padL}
-                  y1={yPos(tk)}
-                  x2={w - padR}
-                  y2={yPos(tk)}
-                  stroke="rgba(255,255,255,0.08)"
-                  strokeDasharray="3 3"
-                />
-                <text
-                  x={padL - 6}
-                  y={yPos(tk) + 4}
-                  textAnchor="end"
-                  fill="#a8acb3"
-                  fontFamily="JetBrains Mono"
-                  fontSize="10"
-                >
-                  {(tk / 1000).toFixed(1)}k
-                </text>
-              </g>
-            ))}
-            {usdHistory.map((d, i) =>
-              i % 2 === 0 || i === usdHistory.length - 1 ? (
-                <text
-                  key={d.day}
-                  x={xPos(i)}
-                  y={h - 4}
-                  textAnchor={i === usdHistory.length - 1 ? "end" : "middle"}
-                  fill="#a8acb3"
-                  fontFamily="JetBrains Mono"
-                  fontSize="10"
-                >
-                  {d.day.slice(0, 6)}
-                </text>
-              ) : null
-            )}
-            {hoverX !== null && (
-              <line
-                x1={hoverX}
-                y1={padT}
-                x2={hoverX}
-                y2={h - padB}
-                stroke="rgba(255,255,255,0.22)"
-                strokeWidth="1"
-                strokeDasharray="2 2"
-              />
-            )}
-            {usdHistory.length > 0 && (
-              <g clipPath="url(#usdClip)">
-                <polyline
-                  fill="none"
-                  stroke="#6ea1ff"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={mPts}
-                />
-                <polyline
-                  fill="none"
-                  stroke="rgba(255,255,255,0.65)"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={sPts}
-                />
-              </g>
-            )}
-            {usdHistory.map((d, i) => {
-              const cx = xPos(i);
-              return (
-                <g key={d.day}>
-                  <circle
-                    className="chart-dot-anim"
-                    style={{ animationDelay: `${180 + i * 45}ms` }}
-                    cx={cx}
-                    cy={yPos(d.market)}
-                    r="3"
-                    fill="#6ea1ff"
-                  />
-                  <circle
-                    className="chart-dot-anim"
-                    style={{ animationDelay: `${200 + i * 45}ms` }}
-                    cx={cx}
-                    cy={yPos(d.street)}
-                    r="3"
-                    fill="rgba(255,255,255,0.7)"
-                  />
-                  <rect
-                    x={cx - 20}
-                    y={padT}
-                    width={40}
-                    height={h - padT - padB}
-                    fill="transparent"
-                    style={{ cursor: "crosshair" }}
-                    onMouseMove={(e) => {
-                      setHoverX(cx);
-                      onHoverTooltip(
-                        e,
-                        `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${d.day}</div>
-                        <div><span style="color:#6ea1ff;">●</span> ${t("marketMode")}: <strong class="mono">${fmtVnd(d.market, lang)}</strong></div>
-                        <div><span>○</span> ${t("streetMode")}: <strong class="mono">${fmtVnd(d.street, lang)}</strong></div>`
-                      );
-                    }}
-                    onMouseLeave={() => {
-                      setHoverX(null);
-                      onLeaveTooltip();
-                    }}
-                  />
-                </g>
-              );
-            })}
-          </svg>
-        </div>
+        <MarketTrendSvg
+          clipId="usdClip"
+          chartKey={`${usdMarket}-${usdStreet}`}
+          days={usdHistory.map((d) => d.day)}
+          series={[
+            {
+              id: "usd-market",
+              color: "#6ea1ff",
+              values: usdHistory.map((d) => d.market),
+              strokeWidth: 2,
+              dotRadius: 3,
+            },
+            {
+              id: "usd-street",
+              color: "rgba(255,255,255,0.65)",
+              values: usdHistory.map((d) => d.street),
+              dashed: true,
+              strokeWidth: 1.6,
+              dotRadius: 3,
+            },
+          ]}
+          formatYTick={(tk) => `${(tk / 1000).toFixed(1)}k`}
+          renderTooltip={(i) => {
+            const d = usdHistory[i];
+            if (!d) return "";
+            return `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${d.day}</div>
+              <div><span style="color:#6ea1ff;">●</span> ${t("marketMode")}: <strong class="mono">${fmtVnd(d.market, lang)}</strong></div>
+              <div><span>○</span> ${t("streetMode")}: <strong class="mono">${fmtVnd(d.street, lang)}</strong></div>`;
+          }}
+          onHoverTooltip={onHoverTooltip}
+          onLeaveTooltip={onLeaveTooltip}
+        />
       </div>
     </article>
   );

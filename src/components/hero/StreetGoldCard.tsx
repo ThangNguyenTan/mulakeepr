@@ -8,6 +8,7 @@ import {
   parseFormattedNumber,
 } from "../../domain/format";
 import { useI18n } from "../../i18n/I18nContext";
+import { MarketTrendSvg } from "./MarketTrendSvg";
 
 interface StreetGoldCardProps {
   streetBuyChi: number;
@@ -38,7 +39,6 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
   const [goldVal, setGoldVal] = useState("1");
   const [vndVal, setVndVal] = useState(() => Math.round(streetBuyChi).toLocaleString("en-US"));
   const [lastEdited, setLastEdited] = useState<"GOLD" | "VND">("GOLD");
-  const [hoverX, setHoverX] = useState<number | null>(null);
 
   const mult = goldUnit === "CHI" ? 1 : 10;
   const unitRate = streetBuyChi * mult;
@@ -91,31 +91,14 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
     day: d.day,
     street: (i === goldHistory.length - 1 ? streetBuyChi : d.street) * mult,
   }));
-  const w = 520;
-  const h = 118;
-  const padL = 44;
-  const padR = 24;
-  const padT = 10;
-  const padB = 22;
-  const vals = data.map((d) => d.street);
-  const fallbackVal = streetBuyChi * mult;
-  const minRaw = vals.length > 0 ? Math.min(...vals) : fallbackVal;
-  const maxRaw = vals.length > 0 ? Math.max(...vals) : fallbackVal;
-  const minV = minRaw - 150_000 * mult;
-  const maxV = maxRaw + 150_000 * mult;
-  const midV = (minV + maxV) / 2;
-  const ticks = [minV + 50_000 * mult, midV, maxV - 50_000 * mult];
-
-  const xPos = (i: number) => padL + (i / Math.max(1, data.length - 1)) * (w - padL - padR);
-  const yPos = (v: number) =>
-    padT + (1 - (v - minV) / Math.max(1, maxV - minV)) * (h - padT - padB);
-  const pts = data.map((d, i) => `${xPos(i).toFixed(1)},${yPos(d.street).toFixed(1)}`).join(" ");
-  const areaPts =
-    data.length > 0
-      ? `${xPos(0).toFixed(1)},${(h - padB).toFixed(1)} ${pts} ${xPos(
-          data.length - 1
-        ).toFixed(1)},${(h - padB).toFixed(1)}`
-      : "";
+  const unitSuffix =
+    lang === "vi"
+      ? goldUnit === "CHI"
+        ? "/chỉ"
+        : "/lượng"
+      : goldUnit === "CHI"
+        ? "/chi"
+        : "/tael";
 
   return (
     <article className="dark-card">
@@ -275,134 +258,30 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
             </span>
           </div>
         </div>
-        <div className="chart-shell">
-          <svg
-            key={`${goldUnit}-${streetBuyChi}`}
-            viewBox={`0 0 ${w} ${h}`}
-            style={{ width: "100%", height: "auto", display: "block" }}
-            preserveAspectRatio="xMidYMid meet"
-          >
-            <defs>
-              <clipPath id="goldClip">
-                <rect
-                  className="clip-reveal-rect"
-                  x={padL - 4}
-                  y={0}
-                  width={w - padL - padR + 8}
-                  height={h}
-                />
-              </clipPath>
-            </defs>
-            {ticks.map((tk, idx) => (
-              <g key={idx}>
-                <line
-                  x1={padL}
-                  y1={yPos(tk)}
-                  x2={w - padR}
-                  y2={yPos(tk)}
-                  stroke="rgba(255,255,255,0.08)"
-                  strokeDasharray="3 3"
-                />
-                <text
-                  x={padL - 6}
-                  y={yPos(tk) + 4}
-                  textAnchor="end"
-                  fill="#a8acb3"
-                  fontFamily="JetBrains Mono"
-                  fontSize="10"
-                >
-                  {(tk / 1_000_000).toFixed(1)}M
-                </text>
-              </g>
-            ))}
-            {data.map((d, i) =>
-              i % 2 === 0 || i === data.length - 1 ? (
-                <text
-                  key={d.day}
-                  x={xPos(i)}
-                  y={h - 4}
-                  textAnchor={i === data.length - 1 ? "end" : "middle"}
-                  fill="#a8acb3"
-                  fontFamily="JetBrains Mono"
-                  fontSize="10"
-                >
-                  {d.day.slice(0, 6)}
-                </text>
-              ) : null
-            )}
-            {hoverX !== null && (
-              <line
-                x1={hoverX}
-                y1={padT}
-                x2={hoverX}
-                y2={h - padB}
-                stroke="rgba(255,255,255,0.22)"
-                strokeWidth="1"
-                strokeDasharray="2 2"
-              />
-            )}
-            {data.length > 0 && (
-              <g clipPath="url(#goldClip)">
-                <polygon
-                  className="chart-area-anim"
-                  points={areaPts}
-                  fill="rgba(244, 176, 0, 0.10)"
-                />
-                <polyline
-                  fill="none"
-                  stroke="#f4b000"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={pts}
-                />
-              </g>
-            )}
-            {data.map((d, i) => {
-              const cx = xPos(i);
-              const unitSuffix =
-                lang === "vi"
-                  ? goldUnit === "CHI"
-                    ? "/chỉ"
-                    : "/lượng"
-                  : goldUnit === "CHI"
-                    ? "/chi"
-                    : "/tael";
-              return (
-                <g key={d.day}>
-                  <circle
-                    className="chart-dot-anim"
-                    style={{ animationDelay: `${180 + i * 45}ms` }}
-                    cx={cx}
-                    cy={yPos(d.street)}
-                    r="3.4"
-                    fill="#f4b000"
-                  />
-                  <rect
-                    x={cx - 20}
-                    y={padT}
-                    width={40}
-                    height={h - padT - padB}
-                    fill="transparent"
-                    style={{ cursor: "crosshair" }}
-                    onMouseMove={(e) => {
-                      setHoverX(cx);
-                      onHoverTooltip(
-                        e,
-                        `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${d.day}</div>
-                        <div><span style="color:#f4b000;">●</span> ${t("streetGoldName")}: <strong class="mono">${fmtVnd(d.street, lang)}</strong>${unitSuffix}</div>`
-                      );
-                    }}
-                    onMouseLeave={() => {
-                      setHoverX(null);
-                      onLeaveTooltip();
-                    }}
-                  />
-                </g>
-              );
-            })}
-          </svg>
-        </div>
+        <MarketTrendSvg
+          clipId="goldClip"
+          chartKey={`${goldUnit}-${streetBuyChi}`}
+          days={data.map((d) => d.day)}
+          series={[
+            {
+              id: "street-gold",
+              color: "#f4b000",
+              values: data.map((d) => d.street),
+              areaFill: "rgba(244, 176, 0, 0.10)",
+              strokeWidth: 2.2,
+              dotRadius: 3.4,
+            },
+          ]}
+          formatYTick={(tk) => `${(tk / 1_000_000).toFixed(1)}M`}
+          renderTooltip={(i) => {
+            const d = data[i];
+            if (!d) return "";
+            return `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${d.day}</div>
+              <div><span style="color:#f4b000;">●</span> ${t("streetGoldName")}: <strong class="mono">${fmtVnd(d.street, lang)}</strong>${unitSuffix}</div>`;
+          }}
+          onHoverTooltip={onHoverTooltip}
+          onLeaveTooltip={onLeaveTooltip}
+        />
       </div>
     </article>
   );
