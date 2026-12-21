@@ -22,6 +22,7 @@ interface CardRecordsBandProps {
   onImportEmlFiles: (files: FileList) => Promise<void>;
   onSyncGmail: (statementMonth: string | "all") => Promise<void>;
   onLogRecord: (record: CardEmailRecord) => Promise<void>;
+  onUnlogRecord: (record: CardEmailRecord) => Promise<void>;
   onUpdateKind: (id: string, kind: CardRecordKind) => Promise<void>;
   onOpenVerifyStatement: (month: string | "all", bank: CardBank) => void;
 }
@@ -50,6 +51,7 @@ export function CardRecordsBand({
   onImportEmlFiles,
   onSyncGmail,
   onLogRecord,
+  onUnlogRecord,
   onUpdateKind,
   onOpenVerifyStatement,
 }: CardRecordsBandProps) {
@@ -373,9 +375,13 @@ export function CardRecordsBand({
                         </td>
                         <td style={{ textAlign: "right" }}>
                           {r.logged ? (
-                            <span className="mono muted" style={{ fontSize: 12 }}>
-                              {t("recLogged")}
-                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-light"
+                              onClick={() => void onUnlogRecord(r)}
+                            >
+                              {t("recUnlogBtn")}
+                            </button>
                           ) : (
                             <button
                               type="button"

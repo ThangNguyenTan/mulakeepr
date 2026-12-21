@@ -64,6 +64,11 @@ const actionSchema = z.discriminatedUnion("action", [
     transaction: transactionSchema,
   }),
   z.object({
+    action: z.literal("unlog_card_record"),
+    recordId: z.string().min(1),
+    transactionId: z.string().min(1).optional(),
+  }),
+  z.object({
     action: z.literal("apply_sum_up"),
     transactions: z.array(transactionSchema),
     summary: dailySummaryInputSchema,
@@ -243,6 +248,17 @@ export async function POST(request: Request): Promise<Response> {
             ON CONFLICT (id) DO NOTHING
           `,
         ]);
+        break;
+      }
+
+      case "unlog_card_record": {
+        const queries = [
+          sql`UPDATE card_records SET logged = FALSE WHERE id = ${data.recordId}`,
+        ];
+        if (data.transactionId) {
+          queries.push(sql`DELETE FROM transactions WHERE id = ${data.transactionId}`);
+        }
+        await sql.transaction(queries);
         break;
       }
 

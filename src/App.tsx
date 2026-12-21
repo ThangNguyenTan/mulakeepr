@@ -307,6 +307,15 @@ export function App() {
     );
   };
 
+  const handleUnlogCardRecord = async (rec: CardEmailRecord) => {
+    await store.unlogCardRecord(rec);
+    showToast(
+      prefs.lang === "vi"
+        ? `Đã bỏ ghi ${rec.merchant} khỏi sổ`
+        : `Removed ${rec.merchant} from ledger`
+    );
+  };
+
   const handleApplySumUp = async (p: {
     food: number;
     transport: number;
@@ -587,6 +596,7 @@ export function App() {
         onImportEmlFiles={handleImportEmlFiles}
         onSyncGmail={handleSyncGmail}
         onLogRecord={handleLogCardRecord}
+        onUnlogRecord={handleUnlogCardRecord}
         onUpdateKind={async (id, kind) => {
           await store.updateCardRecordKind(id, kind);
         }}

@@ -70,6 +70,7 @@ export const vi: Record<TranslationKeys, string> = {
   colStatus: "Trạng thái",
   recLogged: "Đã ghi sổ",
   recLogBtn: "+ Ghi sổ",
+  recUnlogBtn: "Bỏ ghi",
   dailyTipBadge: "MẸO KIẾM 100K+ MỖI NGÀY",
   estYield: "Thu nhập dự kiến",
   timeNeeded: "Thời gian",

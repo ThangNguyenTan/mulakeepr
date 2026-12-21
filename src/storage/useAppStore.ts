@@ -245,12 +245,34 @@ export function useAppStore() {
     setCloudData(res.snapshot);
   }, []);
 
+  const findLoggedCardTransactionId = (
+    txns: Transaction[],
+    rec: CardEmailRecord
+  ): string | undefined => {
+    const deterministicId = `tx-card-${rec.id}`;
+    const exact = txns.find((t) => t.id === deterministicId);
+    if (exact) return exact.id;
+
+    const cardWalletId = rec.bank === "Cake" ? "cake" : "vpbank";
+    const match = txns.find(
+      (tx) =>
+        tx.date === rec.dateIso &&
+        tx.amount === rec.amount &&
+        (tx.walletId === cardWalletId || tx.targetWalletId === cardWalletId) &&
+        (tx.note === rec.merchant ||
+          tx.note === `[Refund] ${rec.merchant}` ||
+          tx.note === `[Cancelled] ${rec.merchant}`)
+    );
+    return match?.id;
+  };
+
   const logCardRecord = useCallback(async (rec: CardEmailRecord) => {
     const isCompensation = rec.kind === "refund" || rec.kind === "cancelled";
     const cardWalletId = rec.bank === "Cake" ? "cake" : "vpbank";
+    const txId = `tx-card-${rec.id}`;
     const tx: Transaction = isCompensation
       ? {
-          id: `tx-card-${Date.now()}`,
+          id: txId,
           type: "transfer",
           amount: rec.amount,
           vndAmount: rec.amount,
@@ -261,7 +283,7 @@ export function useAppStore() {
           createdAt: Date.now(),
         }
       : {
-          id: `tx-card-${Date.now()}`,
+          id: txId,
           type: "expense",
           amount: rec.amount,
           vndAmount: rec.amount,
@@ -285,6 +307,30 @@ export function useAppStore() {
     });
     setCloudData(res.snapshot);
   }, []);
+
+  const unlogCardRecord = useCallback(
+    async (rec: CardEmailRecord) => {
+      if (!IS_CLOUD_MODE) {
+        await db.transaction("rw", [db.cardRecords, db.transactions], async () => {
+          const allTx = await db.transactions.toArray();
+          const txId = findLoggedCardTransactionId(allTx, rec);
+          await db.cardRecords.update(rec.id, { logged: false });
+          if (txId) {
+            await db.transactions.delete(txId);
+          }
+        });
+        return;
+      }
+      const txId = findLoggedCardTransactionId(transactions, rec);
+      const res = await mutateCloudData({
+        action: "unlog_card_record",
+        recordId: rec.id,
+        transactionId: txId,
+      });
+      setCloudData(res.snapshot);
+    },
+    [transactions]
+  );
 
   const applySumUp = useCallback(
     async (txns: Transaction[], summary: DailySummary) => {
@@ -434,6 +480,7 @@ export function useAppStore() {
     importCardRecords,
     updateCardRecordKind,
     logCardRecord,
+    unlogCardRecord,
     applySumUp,
     saveGoal,
     deleteGoal,

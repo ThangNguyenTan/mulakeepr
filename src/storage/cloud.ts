@@ -38,6 +38,7 @@ export type CloudMutation =
   | { action: "put_card_records"; records: CardEmailRecord[] }
   | { action: "update_card_record_kind"; id: string; kind: CardRecordKind }
   | { action: "log_card_record"; recordId: string; transaction: Transaction }
+  | { action: "unlog_card_record"; recordId: string; transactionId?: string }
   | {
       action: "apply_sum_up";
       transactions: Transaction[];

@@ -68,6 +68,7 @@ export const en = {
   colStatus: "Status",
   recLogged: "Logged",
   recLogBtn: "+ Log",
+  recUnlogBtn: "Unlog",
   dailyTipBadge: "DAILY 100K+ TIP",
   estYield: "Est. Yield",
   timeNeeded: "Time",
