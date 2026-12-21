@@ -40,6 +40,12 @@ export type CloudMutation =
   | { action: "log_card_record"; recordId: string; transaction: Transaction }
   | { action: "unlog_card_record"; recordId: string; transactionId?: string }
   | {
+      action: "apply_statement_import";
+      cardRecords: CardEmailRecord[];
+      transactions: Transaction[];
+      markLoggedIds: string[];
+    }
+  | {
       action: "apply_sum_up";
       transactions: Transaction[];
       summary: DailySummary;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeCardCycleSummary } from "./statementCycle";
 import {
+  buildStatementLedgerSync,
   parseBankStatementCsv,
   parseBankStatementText,
   reconcileStatement,
@@ -105,5 +106,85 @@ describe("statementReconciler & compensation math", () => {
     const imported = statementItemToCardRecord(report.missingFromEmails[1]);
     expect(imported.kind).toBe("refund");
     expect(imported.amount).toBe(200_000);
+  });
+
+  it("parses VPBank text statements with signed amounts + running balances into spending and refund transactions", () => {
+    const raw = [
+      "18/12/2026 Highlands Coffee -65,000 VND 47,630,000 VND",
+      "19/12/2026 Cashback Credit +3,500,000 VND 51,130,000 VND",
+    ].join("\n");
+
+    const items = parseBankStatementText(raw, "VPBank");
+    expect(items).toHaveLength(2);
+    expect(items[0].amount).toBe(65_000);
+    expect(items[0].kind).toBe("spend");
+    expect(items[1].amount).toBe(3_500_000);
+    expect(items[1].kind).toBe("refund");
+
+    const sync = buildStatementLedgerSync(items, "VPBank", [], "2026-12", 1000);
+    expect(sync.spendCount).toBe(1);
+    expect(sync.incomeCount).toBe(1);
+    expect(sync.cardRecordsToSave).toHaveLength(2);
+    expect(sync.cardRecordsToSave.every((r) => r.logged)).toBe(true);
+    expect(sync.transactionsToAdd).toHaveLength(2);
+    expect(sync.transactionsToAdd[0]).toMatchObject({
+      type: "expense",
+      walletId: "vpbank",
+      vndAmount: 65_000,
+    });
+    expect(sync.transactionsToAdd[1]).toMatchObject({
+      type: "transfer",
+      walletId: "card_refund",
+      targetWalletId: "vpbank",
+      vndAmount: 3_500_000,
+    });
+  });
+
+  it("auto-logs missing Cake statement items and unlogged email matches without duplicating already-logged ones", () => {
+    const items = parseBankStatementText(
+      [
+        "13/12/2026 Shopee VN 1,777,930",
+        "14/12/2026 Grab* Ride 45,000",
+        "15/12/2026 Circle K 52,000",
+      ].join("\n"),
+      "Cake"
+    );
+
+    const existingEmails: CardEmailRecord[] = [
+      {
+        id: "e-logged",
+        bank: "Cake",
+        cardLabel: "Cake · ••8811",
+        dateTime: "13/12/2026 07:33",
+        dateIso: "2026-12-13",
+        merchant: "Shopee VN",
+        category: "Shopping",
+        channel: "ECOM",
+        amount: 1_777_930,
+        kind: "spend",
+        logged: true,
+      },
+      {
+        id: "e-unlogged",
+        bank: "Cake",
+        cardLabel: "Cake · ••8811",
+        dateTime: "14/12/2026 09:00",
+        dateIso: "2026-12-14",
+        merchant: "Grab* Ride",
+        category: "Transport",
+        channel: "ECOM",
+        amount: 45_000,
+        kind: "spend",
+        logged: false,
+      },
+    ];
+
+    const sync = buildStatementLedgerSync(items, "Cake", existingEmails, "2026-12", 2000);
+    expect(sync.alreadyLoggedCount).toBe(1);
+    expect(sync.markLoggedIds).toEqual(["e-unlogged"]);
+    expect(sync.cardRecordsToSave).toHaveLength(1);
+    expect(sync.cardRecordsToSave[0].logged).toBe(true);
+    expect(sync.transactionsToAdd).toHaveLength(2);
+    expect(sync.spendCount).toBe(2);
   });
 });

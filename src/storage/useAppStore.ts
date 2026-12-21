@@ -332,6 +332,37 @@ export function useAppStore() {
     [transactions]
   );
 
+  const applyStatementImport = useCallback(
+    async (payload: {
+      cardRecords: CardEmailRecord[];
+      transactions: Transaction[];
+      markLoggedIds: string[];
+    }) => {
+      if (!IS_CLOUD_MODE) {
+        await db.transaction("rw", [db.cardRecords, db.transactions], async () => {
+          if (payload.cardRecords.length > 0) {
+            await db.cardRecords.bulkPut(payload.cardRecords);
+          }
+          for (const id of payload.markLoggedIds) {
+            await db.cardRecords.update(id, { logged: true });
+          }
+          if (payload.transactions.length > 0) {
+            await db.transactions.bulkPut(payload.transactions);
+          }
+        });
+        return;
+      }
+      const res = await mutateCloudData({
+        action: "apply_statement_import",
+        cardRecords: payload.cardRecords,
+        transactions: payload.transactions,
+        markLoggedIds: payload.markLoggedIds,
+      });
+      setCloudData(res.snapshot);
+    },
+    []
+  );
+
   const applySumUp = useCallback(
     async (txns: Transaction[], summary: DailySummary) => {
       if (!IS_CLOUD_MODE) {
@@ -481,6 +512,7 @@ export function useAppStore() {
     updateCardRecordKind,
     logCardRecord,
     unlogCardRecord,
+    applyStatementImport,
     applySumUp,
     saveGoal,
     deleteGoal,

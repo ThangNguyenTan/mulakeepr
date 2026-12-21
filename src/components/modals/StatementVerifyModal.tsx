@@ -23,6 +23,13 @@ import {
   PdfPasswordRequiredError,
 } from "../../services/statementPdf";
 
+export interface StatementSyncSummary {
+  loggedCount: number;
+  spendCount: number;
+  incomeCount: number;
+  alreadyLoggedCount: number;
+}
+
 interface StatementVerifyModalProps {
   open: boolean;
   records: CardEmailRecord[];
@@ -32,6 +39,11 @@ interface StatementVerifyModalProps {
   hideBalance?: boolean;
   onClose: () => void;
   onImportRecords: (records: CardEmailRecord[]) => Promise<number>;
+  onSyncStatementToLedger?: (
+    items: StatementLineItem[],
+    bank: CardBank,
+    statementMonth: string
+  ) => Promise<StatementSyncSummary>;
   onMarkKind: (id: string, kind: CardRecordKind) => Promise<void>;
 }
 
@@ -44,6 +56,7 @@ export function StatementVerifyModal({
   hideBalance = false,
   onClose,
   onImportRecords,
+  onSyncStatementToLedger,
   onMarkKind,
 }: StatementVerifyModalProps) {
   const { lang, t } = useI18n();
@@ -62,6 +75,7 @@ export function StatementVerifyModal({
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statementItems, setStatementItems] = useState<StatementLineItem[] | null>(null);
+  const [syncSummary, setSyncSummary] = useState<StatementSyncSummary | null>(null);
 
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -70,6 +84,7 @@ export function StatementVerifyModal({
     setBank(initialBank);
     setStatementMonth(initialMonth === "all" ? defaultMonth : initialMonth);
     setStatementItems(null);
+    setSyncSummary(null);
     setError(null);
     setFileName(null);
     setPendingPdfFile(null);
@@ -89,15 +104,20 @@ export function StatementVerifyModal({
 
   if (!open) return null;
 
-  const parseRawText = (rawText: string, targetBank: CardBank) => {
+  const parseRawText = async (rawText: string, targetBank: CardBank) => {
     const parsed = parseBankStatementText(rawText, targetBank);
     if (parsed.length === 0) {
       setError(t("stmtNoRowsFound"));
       setStatementItems([]);
+      setSyncSummary(null);
       return;
     }
     setError(null);
     setStatementItems(parsed);
+    if (onSyncStatementToLedger) {
+      const res = await onSyncStatementToLedger(parsed, targetBank, statementMonth);
+      setSyncSummary(res);
+    }
   };
 
   const handleFile = async (file: File, pw?: string) => {
@@ -110,12 +130,12 @@ export function StatementVerifyModal({
         setPendingPdfFile(file);
         const res = await extractStatementPdfText(file, pw);
         setNeedsPassword(false);
-        parseRawText(res.text, bank);
+        await parseRawText(res.text, bank);
       } else {
         setPendingPdfFile(null);
         setNeedsPassword(false);
         const text = await file.text();
-        parseRawText(text, bank);
+        await parseRawText(text, bank);
       }
     } catch (err) {
       if (err instanceof PdfPasswordRequiredError) {
@@ -161,7 +181,7 @@ export function StatementVerifyModal({
                     onClick={() => {
                       setBank(b);
                       if (pendingPdfFile) void handleFile(pendingPdfFile, pdfPassword);
-                      else if (pastedText.trim()) parseRawText(pastedText, b);
+                      else if (pastedText.trim()) void parseRawText(pastedText, b);
                     }}
                   >
                     {b === "Cake" ? `Cake (${CARD_CLOSING_DAY.Cake})` : `VPBank Z (${CARD_CLOSING_DAY.VPBank})`}
@@ -307,7 +327,7 @@ export function StatementVerifyModal({
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                onClick={() => parseRawText(pastedText, bank)}
+                onClick={() => void parseRawText(pastedText, bank)}
               >
                 {t("stmtParseTextBtn")}
               </button>
@@ -315,6 +335,31 @@ export function StatementVerifyModal({
           )}
 
           {error && <div className="auth-error">{error}</div>}
+
+          {syncSummary && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 12px",
+                borderRadius: "var(--r-md)",
+                background: "rgba(5, 177, 105, 0.12)",
+                color: "var(--up, #05b169)",
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              <CheckCircle2 size={16} strokeWidth={2} />
+              <span>
+                {syncSummary.loggedCount > 0
+                  ? lang === "vi"
+                    ? `${t("stmtAutoSyncedBadge")}: ${syncSummary.spendCount} chi tiêu, ${syncSummary.incomeCount} thu nhập`
+                    : `${t("stmtAutoSyncedBadge")}: ${syncSummary.spendCount} expense(s), ${syncSummary.incomeCount} earning/credit(s)`
+                  : t("stmtAlreadySyncedMsg")}
+              </span>
+            </div>
+          )}
 
           {report && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -353,7 +398,9 @@ export function StatementVerifyModal({
                       type="button"
                       className="btn btn-sm btn-primary"
                       onClick={() => {
-                        const toImport = report.missingFromEmails.map(statementItemToCardRecord);
+                        const toImport = report.missingFromEmails.map((item) =>
+                          statementItemToCardRecord(item)
+                        );
                         void onImportRecords(toImport);
                       }}
                     >

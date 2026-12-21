@@ -6,7 +6,7 @@ import {
   type CardBank,
   type CardCycleSummary,
 } from "./statementCycle";
-import type { CardEmailRecord, CardRecordKind } from "./types";
+import type { CardEmailRecord, CardRecordKind, Transaction } from "./types";
 
 export interface StatementLineItem {
   id: string;
@@ -123,9 +123,11 @@ export function parseBankStatementCsv(
       if (dateCol < 0 && /date|ngày/.test(c)) dateCol = idx;
       else if (descCol < 0 && /merchant|description|diễn\s*giải|nội\s*dung|chi\s*tiết/.test(c)) {
         descCol = idx;
-      } else if (debitCol < 0 && /debit|ghi\s*nợ|chi\s*tiêu/.test(c)) debitCol = idx;
-      else if (creditCol < 0 && /credit|ghi\s*có|hoàn/.test(c)) creditCol = idx;
-      else if (amountCol < 0 && /amount|số\s*tiền|giá\s*trị/.test(c)) amountCol = idx;
+      } else if (debitCol < 0 && /debit|ghi\s*nợ|chi\s*tiêu|tiền\s*ra|phát\s*sinh\s*nợ|số\s*tiền\s*nợ/.test(c)) {
+        debitCol = idx;
+      } else if (creditCol < 0 && /credit|ghi\s*có|hoàn|tiền\s*vào|phát\s*sinh\s*có|số\s*tiền\s*có/.test(c)) {
+        creditCol = idx;
+      } else if (amountCol < 0 && /amount|số\s*tiền|giá\s*trị/.test(c)) amountCol = idx;
     });
   }
 
@@ -244,14 +246,20 @@ export function parseBankStatementText(
     const matches = Array.from(line.matchAll(amtRe));
     if (matches.length === 0) continue;
 
-    // Pick the last plausible VND amount on the line (card statements put amount/credit at the right)
+    // Prefer explicit signed (+/-) or CR/DR amount token (handles lines with trailing running balance)
     let picked: { raw: string; val: number; suffix: string } | null = null;
     for (let j = matches.length - 1; j >= 0; j--) {
       const m = matches[j];
       const val = parseVndNumber(m[1]);
-      if (val >= 1000 && val <= 500_000_000) {
-        picked = { raw: m[1], val, suffix: (m[2] || "").toUpperCase() };
+      if (val < 1000 || val > 500_000_000) continue;
+      const raw = m[1];
+      const suffix = (m[2] || "").toUpperCase();
+      if (/^\s*[+-]/.test(raw) || suffix === "CR" || suffix === "DR") {
+        picked = { raw, val, suffix };
         break;
+      }
+      if (!picked) {
+        picked = { raw, val, suffix };
       }
     }
     if (!picked) continue;
@@ -375,14 +383,18 @@ export function reconcileStatement(
   };
 }
 
-export function statementItemToCardRecord(item: StatementLineItem): CardEmailRecord {
+export function statementItemToCardRecord(
+  item: StatementLineItem,
+  logged = false
+): CardEmailRecord {
   const [y, m, d] = item.dateIso.split("-");
   const dateTime = y && m && d ? `${d}/${m}/${y} 12:00` : item.dateIso;
+  const bank: CardBank = item.bank;
   return {
-    id: `stmt-${item.bank.toLowerCase()}-${item.dateIso}-${item.amount}-${item.description.slice(0, 20)}`,
-    bank: item.bank,
+    id: `stmt-${bank.toLowerCase()}-${item.dateIso}-${item.amount}-${item.description.slice(0, 20)}`,
+    bank,
     cardLabel:
-      item.bank === "Cake"
+      bank === "Cake"
         ? `Cake (Stmt · ${CARD_CLOSING_DAY.Cake})`
         : `VPBank Z (Stmt · ${CARD_CLOSING_DAY.VPBank})`,
     dateTime,
@@ -392,6 +404,92 @@ export function statementItemToCardRecord(item: StatementLineItem): CardEmailRec
     channel: "Credit",
     amount: item.amount,
     kind: item.kind,
-    logged: false,
+    logged,
+  };
+}
+
+export function statementRecordToTransaction(
+  rec: CardEmailRecord,
+  now: number = Date.now()
+): Transaction {
+  const isCompensation = rec.kind === "refund" || rec.kind === "cancelled";
+  const cardWalletId = rec.bank === "Cake" ? "cake" : "vpbank";
+  const id = `tx-card-${rec.id}`;
+  return isCompensation
+    ? {
+        id,
+        type: "transfer",
+        amount: rec.amount,
+        vndAmount: rec.amount,
+        walletId: "card_refund",
+        targetWalletId: cardWalletId,
+        note: `[${rec.kind === "cancelled" ? "Cancelled" : "Refund"}] ${rec.merchant}`,
+        date: rec.dateIso,
+        createdAt: now,
+      }
+    : {
+        id,
+        type: "expense",
+        amount: rec.amount,
+        vndAmount: rec.amount,
+        walletId: cardWalletId,
+        category: rec.category,
+        note: rec.merchant,
+        date: rec.dateIso,
+        createdAt: now,
+      };
+}
+
+export interface StatementLedgerSyncResult {
+  cardRecordsToSave: CardEmailRecord[];
+  markLoggedIds: string[];
+  transactionsToAdd: Transaction[];
+  spendCount: number;
+  incomeCount: number;
+  alreadyLoggedCount: number;
+}
+
+export function buildStatementLedgerSync(
+  items: StatementLineItem[],
+  source: CardBank,
+  existingRecords: CardEmailRecord[],
+  statementMonth: string | "all",
+  now: number = Date.now()
+): StatementLedgerSyncResult {
+  const cardRecordsToSave: CardEmailRecord[] = [];
+  const markLoggedIds: string[] = [];
+  const transactionsToAdd: Transaction[] = [];
+  let spendCount = 0;
+  let incomeCount = 0;
+  let alreadyLoggedCount = 0;
+
+  const report = reconcileStatement(items, existingRecords, source, statementMonth);
+
+  report.missingFromEmails.forEach((item, idx) => {
+    const rec = statementItemToCardRecord(item, true);
+    cardRecordsToSave.push(rec);
+    transactionsToAdd.push(statementRecordToTransaction(rec, now + idx));
+    if (item.kind === "refund" || item.kind === "cancelled") incomeCount++;
+    else spendCount++;
+  });
+
+  report.matched.forEach((m, idx) => {
+    if (m.emailRecord.logged) {
+      alreadyLoggedCount++;
+      return;
+    }
+    markLoggedIds.push(m.emailRecord.id);
+    transactionsToAdd.push(statementRecordToTransaction(m.emailRecord, now + 1000 + idx));
+    if (m.emailRecord.kind === "refund" || m.emailRecord.kind === "cancelled") incomeCount++;
+    else spendCount++;
+  });
+
+  return {
+    cardRecordsToSave,
+    markLoggedIds,
+    transactionsToAdd,
+    spendCount,
+    incomeCount,
+    alreadyLoggedCount,
   };
 }

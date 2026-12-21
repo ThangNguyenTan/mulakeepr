@@ -216,6 +216,24 @@ export const en = {
   loadDemoConfirm:
     "Loading demo data will replace your existing wallets, transactions, goals, and card records. Continue?",
   resetConfirm: "Reset all data? This cannot be undone.",
+  cmdTitle: "Command Palette & Quick Log",
+  cmdPlaceholder: "Type e.g. '65k coffee acb', '+3.5m freelance', or search actions...",
+  cmdQuickLog: "Quick log",
+  cmdNewEntry: "Add new entry",
+  cmdHideBalance: "Hide / show balance",
+  cmdSwitchLang: "Switch language (EN / VI)",
+  closeBtn: "Close",
+  show: "Show",
+  logAllPending: "Log all pending",
+  duplicateEntry: "Duplicate entry",
+  ledgerEmpty: "No matching entries found.",
+  clearFilters: "Clear filters",
+  showAllCount: "Show all",
+  showLess: "Show less",
+  shortcutsBtn: "Shortcuts (?)",
+  backupDueHint: "Backup due",
+  stmtAutoSyncedBadge: "Auto-logged to ledger",
+  stmtAlreadySyncedMsg: "All statement items are already in your ledger.",
 } as const;
 
 export type TranslationKeys = keyof typeof en;

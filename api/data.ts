@@ -6,6 +6,7 @@ import {
   transactionSchema,
   walletSchema,
 } from "../src/domain/schemas.js";
+import { createDemoDataset } from "../src/domain/seedData.js";
 import { jsonResponse, requireSession } from "./_lib/auth.js";
 import {
   DEFAULT_WALLETS,
@@ -67,6 +68,12 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("unlog_card_record"),
     recordId: z.string().min(1),
     transactionId: z.string().min(1).optional(),
+  }),
+  z.object({
+    action: z.literal("apply_statement_import"),
+    cardRecords: z.array(cardEmailRecordSchema),
+    transactions: z.array(transactionSchema),
+    markLoggedIds: z.array(z.string().min(1)),
   }),
   z.object({
     action: z.literal("apply_sum_up"),
@@ -262,6 +269,32 @@ export async function POST(request: Request): Promise<Response> {
         break;
       }
 
+      case "apply_statement_import": {
+        const queries = [
+          ...data.cardRecords.map(
+            (r) => sql`
+              INSERT INTO card_records (id, bank, card_label, date_time, date_iso, merchant, category, channel, amount, kind, message_id, logged)
+              VALUES (${r.id}, ${r.bank}, ${r.cardLabel}, ${r.dateTime}, ${r.dateIso}, ${r.merchant}, ${r.category}, ${r.channel}, ${r.amount}, ${r.kind ?? "spend"}, ${r.messageId ?? null}, TRUE)
+              ON CONFLICT (id) DO UPDATE SET logged = TRUE
+            `
+          ),
+          ...data.markLoggedIds.map(
+            (id) => sql`UPDATE card_records SET logged = TRUE WHERE id = ${id}`
+          ),
+          ...data.transactions.map(
+            (t) => sql`
+              INSERT INTO transactions (id, type, amount, vnd_amount, wallet_id, target_wallet_id, category, note, date, created_at)
+              VALUES (${t.id}, ${t.type}, ${t.amount}, ${t.vndAmount}, ${t.walletId}, ${t.targetWalletId ?? null}, ${t.category ?? null}, ${t.note}, ${t.date}, ${t.createdAt})
+              ON CONFLICT (id) DO NOTHING
+            `
+          ),
+        ];
+        if (queries.length > 0) {
+          await sql.transaction(queries);
+        }
+        break;
+      }
+
       case "apply_sum_up": {
         const s = data.summary;
         await sql.transaction([
@@ -326,62 +359,35 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       case "seed_demo": {
-        const now = Date.now();
-        const demoWallets = [
-          { id: "acb", name: "ACB", type: "bank", currency: "VND", initialBalance: 47_695_000, costBasisVnd: null },
-          { id: "cake", name: "Cake Credit", type: "credit_card", currency: "VND", initialBalance: 0, costBasisVnd: null },
-          { id: "vpbank", name: "VPBank Credit", type: "credit_card", currency: "VND", initialBalance: 0, costBasisVnd: null },
-          { id: "cash", name: "VND Cash", type: "cash", currency: "VND", initialBalance: 2_700_000, costBasisVnd: null },
-          { id: "savings", name: "Emergency Fund", type: "savings", currency: "VND", initialBalance: 71_000_000, costBasisVnd: null },
-          { id: "street_gold", name: "Street Gold", type: "street_gold", currency: "CHI", initialBalance: 4.0, costBasisVnd: 49_675_000 },
-          { id: "usd", name: "USD Stash", type: "usd", currency: "USD", initialBalance: 250, costBasisVnd: null },
-        ];
-        const demoTxns = [
-          { id: "demo-1", type: "expense", amount: 145_000, vndAmount: 145_000, walletId: "acb", targetWalletId: null, category: "Food & Dining", note: "Highlands & Lunch", date: "2026-12-13", createdAt: now - 1000 },
-          { id: "demo-2", type: "income", amount: 3_500_000, vndAmount: 3_500_000, walletId: "acb", targetWalletId: null, category: null, note: "UI Audit Freelance", date: "2026-12-12", createdAt: now - 2000 },
-          { id: "demo-3", type: "asset_trade", amount: 0.5, vndAmount: 6_875_000, walletId: "acb", targetWalletId: "street_gold", category: null, note: "Bought 0.5 chi Street Gold", date: "2026-12-11", createdAt: now - 3000 },
-          { id: "demo-4", type: "savings_deposit", amount: 5_000_000, vndAmount: 5_000_000, walletId: "acb", targetWalletId: "savings", category: null, note: "Emergency Fund Deposit", date: "2026-12-10", createdAt: now - 4000 },
-          { id: "demo-5", type: "expense", amount: 1_150_000, vndAmount: 1_150_000, walletId: "acb", targetWalletId: null, category: "Housing & Bills", note: "Electricity & Fiber", date: "2026-12-08", createdAt: now - 5000 },
-          { id: "demo-6", type: "transfer", amount: 1_500_000, vndAmount: 1_500_000, walletId: "acb", targetWalletId: "cash", category: null, note: "ATM Cash Withdrawal", date: "2026-12-06", createdAt: now - 6000 },
-        ];
-        const demoGoals = [
-          { id: "g-emergency", nameEn: "Emergency Fund", nameVi: "Quỹ dự phòng", saved: 50_000_000, target: 60_000_000, unit: "VND", createdAt: now - 3000 },
-          { id: "g-gold", nameEn: "Gold Accumulation", nameVi: "Tích lũy Vàng", saved: 4.5, target: 5.0, unit: "CHI", createdAt: now - 2000 },
-          { id: "g-trip", nameEn: "Da Nang Trip", nameVi: "Du lịch Đà Nẵng", saved: 6_000_000, target: 10_000_000, unit: "VND", createdAt: now - 1000 },
-        ];
-        const demoCards = [
-          { id: "demo-rec-1", bank: "Cake", cardLabel: "Cake · ••8811", dateTime: "13/12/2026 07:33", dateIso: "2026-12-13", merchant: "Shopee VN", category: "Shopping", channel: "ECOM", amount: 1_777_930, kind: "spend", logged: true },
-          { id: "demo-rec-2", bank: "VPBank", cardLabel: "VPBank Credit", dateTime: "11/12/2026 10:00", dateIso: "2026-12-11", merchant: "Grab* Ride", category: "Transport", channel: "Credit", amount: 61_540, kind: "spend", logged: true },
-          { id: "demo-rec-3", bank: "Cake", cardLabel: "Cake · ••8811", dateTime: "09/12/2026 19:15", dateIso: "2026-12-09", merchant: "Highlands Coffee", category: "Food & Dining", channel: "POS", amount: 115_000, kind: "spend", logged: false },
-        ];
+        const demo = createDemoDataset();
 
         await sql.transaction([
           sql`DELETE FROM wallets`,
           sql`DELETE FROM transactions`,
           sql`DELETE FROM savings_goals`,
           sql`DELETE FROM card_records`,
-          ...demoWallets.map(
+          ...demo.wallets.map(
             (w) => sql`
               INSERT INTO wallets (id, name, type, currency, initial_balance, cost_basis_vnd)
-              VALUES (${w.id}, ${w.name}, ${w.type}, ${w.currency}, ${w.initialBalance}, ${w.costBasisVnd})
+              VALUES (${w.id}, ${w.name}, ${w.type}, ${w.currency}, ${w.initialBalance}, ${w.costBasisVnd ?? null})
             `
           ),
-          ...demoTxns.map(
+          ...demo.transactions.map(
             (t) => sql`
               INSERT INTO transactions (id, type, amount, vnd_amount, wallet_id, target_wallet_id, category, note, date, created_at)
-              VALUES (${t.id}, ${t.type}, ${t.amount}, ${t.vndAmount}, ${t.walletId}, ${t.targetWalletId}, ${t.category}, ${t.note}, ${t.date}, ${t.createdAt})
+              VALUES (${t.id}, ${t.type}, ${t.amount}, ${t.vndAmount}, ${t.walletId}, ${t.targetWalletId ?? null}, ${t.category ?? null}, ${t.note}, ${t.date}, ${t.createdAt})
             `
           ),
-          ...demoGoals.map(
+          ...demo.savingsGoals.map(
             (g) => sql`
               INSERT INTO savings_goals (id, name_en, name_vi, saved, target, unit, created_at)
               VALUES (${g.id}, ${g.nameEn}, ${g.nameVi}, ${g.saved}, ${g.target}, ${g.unit}, ${g.createdAt})
             `
           ),
-          ...demoCards.map(
+          ...demo.cardRecords.map(
             (r) => sql`
               INSERT INTO card_records (id, bank, card_label, date_time, date_iso, merchant, category, channel, amount, kind, message_id, logged)
-              VALUES (${r.id}, ${r.bank}, ${r.cardLabel}, ${r.dateTime}, ${r.dateIso}, ${r.merchant}, ${r.category}, ${r.channel}, ${r.amount}, ${r.kind}, ${null}, ${r.logged})
+              VALUES (${r.id}, ${r.bank}, ${r.cardLabel}, ${r.dateTime}, ${r.dateIso}, ${r.merchant}, ${r.category}, ${r.channel}, ${r.amount}, ${r.kind ?? "spend"}, ${null}, ${r.logged})
             `
           ),
           sql`
