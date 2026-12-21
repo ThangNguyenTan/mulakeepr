@@ -10,6 +10,8 @@ interface WalletsCardProps {
   nw: NetWorthSummary;
   usdMode: "MARKET" | "STREET";
   hideBalance?: boolean;
+  activeWalletId?: string | null;
+  onSelectWallet?: (walletId: string) => void;
 }
 
 export function WalletsCard({
@@ -18,6 +20,8 @@ export function WalletsCard({
   nw,
   usdMode,
   hideBalance = false,
+  activeWalletId = null,
+  onSelectWallet,
 }: WalletsCardProps) {
   const { lang, t } = useI18n();
 
@@ -138,7 +142,23 @@ export function WalletsCard({
 
       <div>
         {rows.map((r) => (
-          <div key={r.id} className="asset-row">
+          <div
+            key={r.id}
+            className={`asset-row ${onSelectWallet ? "clickable" : ""} ${activeWalletId === r.id ? "row-active" : ""}`}
+            onClick={onSelectWallet ? () => onSelectWallet(r.id) : undefined}
+            role={onSelectWallet ? "button" : undefined}
+            tabIndex={onSelectWallet ? 0 : undefined}
+            onKeyDown={
+              onSelectWallet
+                ? (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelectWallet(r.id);
+                    }
+                  }
+                : undefined
+            }
+          >
             <div className="asset-left">
               <span className="asset-circle light" aria-hidden="true">
                 <WalletIcon size={15} strokeWidth={1.7} />

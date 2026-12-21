@@ -22,6 +22,7 @@ interface CardRecordsBandProps {
   onImportEmlFiles: (files: FileList) => Promise<void>;
   onSyncGmail: (statementMonth: string | "all") => Promise<void>;
   onLogRecord: (record: CardEmailRecord) => Promise<void>;
+  onLogAllPending?: (records: CardEmailRecord[]) => Promise<void>;
   onUnlogRecord: (record: CardEmailRecord) => Promise<void>;
   onUpdateKind: (id: string, kind: CardRecordKind) => Promise<void>;
   onOpenVerifyStatement: (month: string | "all", bank: CardBank) => void;
@@ -51,6 +52,7 @@ export function CardRecordsBand({
   onImportEmlFiles,
   onSyncGmail,
   onLogRecord,
+  onLogAllPending,
   onUnlogRecord,
   onUpdateKind,
   onOpenVerifyStatement,
@@ -97,6 +99,7 @@ export function CardRecordsBand({
   const displayedRows = showAllRows
     ? visibleRows
     : visibleRows.slice(startIdx, startIdx + PAGE_SIZE);
+  const pendingRows = visibleRows.filter((r) => !r.logged);
 
   const summaryAll = computeCardCycleSummary(monthRecords);
   const summaryCake = computeCardCycleSummary(monthRecords.filter((r) => r.bank === "Cake"));
@@ -214,6 +217,16 @@ export function CardRecordsBand({
                   </button>
                 ))}
               </div>
+
+              {onLogAllPending && pendingRows.length >= 2 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary-light"
+                  onClick={() => void onLogAllPending(pendingRows)}
+                >
+                  {t("logAllPending")} ({pendingRows.length})
+                </button>
+              )}
 
               <button
                 type="button"

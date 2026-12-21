@@ -1,4 +1,4 @@
-import { Eye, EyeOff, LogOut, Moon, ScanLine, Settings, Sun } from "lucide-react";
+import { Command, Eye, EyeOff, LogOut, Moon, ScanLine, Settings, Sun } from "lucide-react";
 import { useI18n } from "../../i18n/I18nContext";
 
 interface TopNavProps {
@@ -6,6 +6,7 @@ interface TopNavProps {
   onToggleTheme: () => void;
   hideBalance: boolean;
   onToggleHideBalance: () => void;
+  onOpenCommandPalette?: () => void;
   onOpenScan: () => void;
   onOpenSettings: () => void;
   onSignOut?: () => void;
@@ -17,6 +18,7 @@ export function TopNav({
   onToggleTheme,
   hideBalance,
   onToggleHideBalance,
+  onOpenCommandPalette,
   onOpenScan,
   onOpenSettings,
   onSignOut,
@@ -61,6 +63,19 @@ export function TopNav({
             VI
           </button>
         </div>
+
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            className="icon-btn-dark cmd-trigger-btn"
+            onClick={onOpenCommandPalette}
+            title={`${t("cmdTitle")} (Ctrl+K)`}
+            aria-label={t("cmdTitle")}
+          >
+            <Command size={15} strokeWidth={1.7} />
+            <span className="mono" style={{ fontSize: 11 }}>Ctrl+K</span>
+          </button>
+        )}
 
         <button
           type="button"

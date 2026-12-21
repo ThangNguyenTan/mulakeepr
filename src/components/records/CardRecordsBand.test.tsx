@@ -64,4 +64,57 @@ describe("CardRecordsBand", () => {
     expect(onUnlogRecord).toHaveBeenCalledTimes(1);
     expect(onUnlogRecord).toHaveBeenCalledWith(records[1]);
   });
+
+  it("renders Log all pending when >= 2 unlogged rows are visible", () => {
+    const onLogAllPending = vi.fn().mockResolvedValue(undefined);
+    const records: CardEmailRecord[] = [
+      {
+        id: "r1",
+        bank: "Cake",
+        cardLabel: "Cake · ••8811",
+        dateTime: "19/12/2026 08:04",
+        dateIso: "2026-12-19",
+        merchant: "GRAB*1",
+        category: "Transport",
+        channel: "ECOM",
+        amount: 50000,
+        kind: "spend",
+        logged: false,
+      },
+      {
+        id: "r2",
+        bank: "VPBank",
+        cardLabel: "VPBank Credit",
+        dateTime: "20/12/2026 09:00",
+        dateIso: "2026-12-20",
+        merchant: "SHOPEE*2",
+        category: "Shopping",
+        channel: "ECOM",
+        amount: 120000,
+        kind: "spend",
+        logged: false,
+      },
+    ];
+
+    render(
+      <I18nProvider lang="en" setLang={vi.fn()}>
+        <CardRecordsBand
+          records={records}
+          todayIso="2026-12-21"
+          onImportEmlFiles={vi.fn().mockResolvedValue(undefined)}
+          onSyncGmail={vi.fn().mockResolvedValue(undefined)}
+          onLogRecord={vi.fn().mockResolvedValue(undefined)}
+          onLogAllPending={onLogAllPending}
+          onUnlogRecord={vi.fn().mockResolvedValue(undefined)}
+          onUpdateKind={vi.fn().mockResolvedValue(undefined)}
+          onOpenVerifyStatement={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    const batchBtn = screen.getByRole("button", { name: /Log all pending \(2\)/i });
+    fireEvent.click(batchBtn);
+    expect(onLogAllPending).toHaveBeenCalledTimes(1);
+    expect(onLogAllPending).toHaveBeenCalledWith([records[1], records[0]]);
+  });
 });

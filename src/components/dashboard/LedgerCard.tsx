@@ -1,4 +1,14 @@
-import { ArrowDown, ArrowUp, CircleDollarSign, Pencil, PiggyBank, Search, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CircleDollarSign,
+  Copy,
+  Pencil,
+  PiggyBank,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { fmtVnd } from "../../domain/format";
 import type { Transaction, TransactionType, Wallet } from "../../domain/types";
@@ -9,8 +19,11 @@ interface LedgerCardProps {
   wallets: Wallet[];
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   hideBalance?: boolean;
+  walletFilter?: string | null;
+  onClearWalletFilter?: () => void;
   onDeleteTransaction: (id: string) => void;
   onEditTransaction: (tx: Transaction) => void;
+  onDuplicateTransaction?: (tx: Transaction) => void;
 }
 
 export function LedgerCard({
@@ -18,21 +31,31 @@ export function LedgerCard({
   wallets,
   searchInputRef,
   hideBalance = false,
+  walletFilter = null,
+  onClearWalletFilter,
   onDeleteTransaction,
   onEditTransaction,
+  onDuplicateTransaction,
 }: LedgerCardProps) {
   const { lang, t } = useI18n();
   const [filter, setFilter] = useState<"all" | TransactionType>("all");
   const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
 
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
   const q = query.trim().toLowerCase();
 
   const filtered = transactions.filter((tx) => {
     if (filter !== "all" && tx.type !== filter) return false;
+    if (walletFilter && tx.walletId !== walletFilter && tx.targetWalletId !== walletFilter) {
+      return false;
+    }
     const wName = (walletMap.get(tx.walletId) ?? tx.walletId).toLowerCase();
     return !q || tx.note.toLowerCase().includes(q) || wName.includes(q);
   });
+
+  const visibleTx = showAll ? filtered : filtered.slice(0, 12);
+  const hasFilters = filter !== "all" || Boolean(q) || Boolean(walletFilter);
 
   const filters: Array<{ key: "all" | TransactionType; label: string }> = [
     { key: "all", label: t("filterAll") },
@@ -77,11 +100,41 @@ export function LedgerCard({
               {f.label}
             </button>
           ))}
+          {walletFilter && onClearWalletFilter && (
+            <button
+              type="button"
+              className="wallet-filter-chip"
+              onClick={onClearWalletFilter}
+            >
+              <span>{walletMap.get(walletFilter) ?? walletFilter}</span>
+              <X size={12} strokeWidth={2} />
+            </button>
+          )}
         </div>
       </div>
 
       <div>
-        {filtered.slice(0, 12).map((tx) => {
+        {visibleTx.length === 0 ? (
+          <div className="empty-state">
+            <div className="muted" style={{ fontSize: 13 }}>
+              {t("ledgerEmpty")}
+            </div>
+            {hasFilters && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-light"
+                onClick={() => {
+                  setFilter("all");
+                  setQuery("");
+                  onClearWalletFilter?.();
+                }}
+              >
+                {t("clearFilters")}
+              </button>
+            )}
+          </div>
+        ) : (
+          visibleTx.map((tx) => {
           const isUp = tx.type === "income";
           const isDown = tx.type === "expense";
           const colorCls = hideBalance ? "" : isUp ? "up" : isDown ? "down" : "";
@@ -123,6 +176,18 @@ export function LedgerCard({
                   )}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                  {onDuplicateTransaction && (
+                    <button
+                      type="button"
+                      onClick={() => onDuplicateTransaction(tx)}
+                      className="muted"
+                      style={{ width: 32, height: 32, display: "grid", placeItems: "center" }}
+                      title={t("duplicateEntry")}
+                      aria-label={t("duplicateEntry")}
+                    >
+                      <Copy size={14} strokeWidth={1.6} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onEditTransaction(tx)}
@@ -147,7 +212,20 @@ export function LedgerCard({
               </div>
             </div>
           );
-        })}
+        })
+        )}
+
+        {filtered.length > 12 && (
+          <div style={{ paddingTop: 12, display: "flex", justifyContent: "center" }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-light"
+              onClick={() => setShowAll((s) => !s)}
+            >
+              {showAll ? t("showLess") : `${t("showAllCount")} (${filtered.length})`}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
