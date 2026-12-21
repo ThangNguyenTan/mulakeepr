@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- **Statement Auto-Logging (Cake & VPBank):** Uploaded or pasted Cake and VPBank credit card statements (`.pdf`, `.csv`, `.txt`) automatically log missing items and unlogged email matches into the ledger with zero double-counting and an `Undo` toast.
+- **Unlog Card Spending Records:** Logged card email rows now display an `Unlog` (`Bỏ ghi`) button to remove the linked transaction from the ledger and counts.
+- **Command Palette & Quick Shorthand Entry (`Ctrl+K`):** Natural-language quick log (e.g. `65k coffee acb`, `+3.5m freelance`, `2m save`) and searchable keyboard actions (`N`, `S`, `H`, `T`, `/`, `?`).
+- **Batch Card Logging & Ledger Power-Ups:** `Log all pending (N)` in Card Spending Records, one-click transaction duplicate with `Undo`, interactive wallet drill-down filter chip, expandable `Show all` ledger, empty filter state, and backup freshness indicator.
+- **Cloud Sync & Statement Verification:** Optional Google-authenticated Vercel Postgres sync (`api/`) and statement cycle reconciliation.
+
+### Changed
+- Extracted shared `MarketTrendSvg`, `seedData`, `entryBuilders`, and `useHotkeys` modules, and added Vite `manualChunks` bundle splitting.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added
@@ -20,5 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Daily 100k+ VND Tip:** Deterministic daily Vietnam-grounded micro-income and savings tip with streak tracking, saved tips, and custom user tips.
 - **Bilingual `EN | VI` UI:** Instant switching between clean English and natural Vietnamese.
 
-[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ThangNguyenTan/mulakeepr/releases/tag/v1.0.0
