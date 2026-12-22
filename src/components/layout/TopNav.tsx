@@ -72,8 +72,8 @@ export function TopNav({
             title={`${t("cmdTitle")} (Ctrl+K)`}
             aria-label={t("cmdTitle")}
           >
-            <Command size={15} strokeWidth={1.7} />
-            <span className="mono" style={{ fontSize: 11 }}>Ctrl+K</span>
+            <Command size={15} strokeWidth={1.7} aria-hidden="true" />
+            <span className="cmd-trigger-label mono">Ctrl+K</span>
           </button>
         )}
 

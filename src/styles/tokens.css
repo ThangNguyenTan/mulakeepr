@@ -2711,10 +2711,39 @@ select.text-input {
 }
 
 /* ---------- Power features & polish ---------- */
-.cmd-trigger-btn {
-  width: auto !important;
-  padding: 0 11px !important;
-  gap: 6px;
+.icon-btn-dark.cmd-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 44px;
+  padding: 0 14px;
+  gap: 7px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.cmd-trigger-btn svg {
+  flex-shrink: 0;
+}
+
+.cmd-trigger-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .nav-actions .icon-btn-dark.cmd-trigger-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+  }
+  .cmd-trigger-label {
+    display: none;
+  }
 }
 
 .cmd-header-title {
