@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-22
+
+### Added
+- **All Transactions Table Modal (`LedgerModal`):** Clicking `Show all` on the Ledger card now opens a sortable, multi-filter transactions table modal with search, type pills (`All`, `Expense`, `Income`, `Refunds`, `Savings`, `Gold & USD`), wallet/category/date-range filters, live inflow/outflow/net summary strip, pagination, and row actions.
+
 ## [1.1.2] - 2026-12-22
 
 ### Fixed
@@ -44,7 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Daily 100k+ VND Tip:** Deterministic daily Vietnam-grounded micro-income and savings tip with streak tracking, saved tips, and custom user tips.
 - **Bilingual `EN | VI` UI:** Instant switching between clean English and natural Vietnamese.
 
-[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.0.0...v1.1.0
