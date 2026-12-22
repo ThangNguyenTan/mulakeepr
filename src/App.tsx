@@ -45,6 +45,7 @@ import { OnboardingModal } from "./components/modals/OnboardingModal";
 import { SettingsBackupModal } from "./components/modals/SettingsBackupModal";
 import { StatementVerifyModal } from "./components/modals/StatementVerifyModal";
 import { CommandPalette } from "./components/modals/CommandPalette";
+import { LedgerModal } from "./components/modals/LedgerModal";
 import {
   buildStatementLedgerSync,
   type StatementLineItem,
@@ -76,6 +77,11 @@ export function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [ledgerModal, setLedgerModal] = useState<{
+    open: boolean;
+    filter: "all" | TransactionType;
+    query: string;
+  }>({ open: false, filter: "all", query: "" });
   const [walletFilter, setWalletFilter] = useState<string | null>(null);
   const [verifyStmt, setVerifyStmt] = useState<{
     open: boolean;
@@ -466,6 +472,9 @@ export function App() {
                 hideBalance={prefs.hideBalance}
                 walletFilter={walletFilter}
                 onClearWalletFilter={() => setWalletFilter(null)}
+                onOpenAllModal={({ filter, query }) =>
+                  setLedgerModal({ open: true, filter, query })
+                }
                 onDeleteTransaction={(id) => void handleDeleteTransaction(id)}
                 onEditTransaction={(tx) =>
                   setEntryModal({ open: true, type: tx.type, mode: "manual", editingTx: tx })
@@ -607,6 +616,22 @@ export function App() {
         initialTransaction={entryModal.editingTx ?? null}
         onClose={() => setEntryModal((s) => ({ ...s, open: false }))}
         onSubmitEntry={entryModal.editingTx ? handleUpdateEntry : handleAddEntry}
+      />
+
+      <LedgerModal
+        open={ledgerModal.open}
+        transactions={transactions}
+        wallets={wallets}
+        hideBalance={prefs.hideBalance}
+        initialTypeFilter={ledgerModal.filter}
+        initialQuery={ledgerModal.query}
+        initialWalletFilter={walletFilter}
+        onClose={() => setLedgerModal((s) => ({ ...s, open: false }))}
+        onDeleteTransaction={(id) => void handleDeleteTransaction(id)}
+        onEditTransaction={(tx) =>
+          setEntryModal({ open: true, type: tx.type, mode: "manual", editingTx: tx })
+        }
+        onDuplicateTransaction={(tx) => void handleDuplicateTransaction(tx)}
       />
 
       <SumUpTodayModal

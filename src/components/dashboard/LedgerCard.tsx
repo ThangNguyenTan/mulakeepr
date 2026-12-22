@@ -22,6 +22,7 @@ interface LedgerCardProps {
   hideBalance?: boolean;
   walletFilter?: string | null;
   onClearWalletFilter?: () => void;
+  onOpenAllModal?: (initial: { filter: "all" | TransactionType; query: string }) => void;
   onDeleteTransaction: (id: string) => void;
   onEditTransaction: (tx: Transaction) => void;
   onDuplicateTransaction?: (tx: Transaction) => void;
@@ -34,6 +35,7 @@ export function LedgerCard({
   hideBalance = false,
   walletFilter = null,
   onClearWalletFilter,
+  onOpenAllModal,
   onDeleteTransaction,
   onEditTransaction,
   onDuplicateTransaction,
@@ -42,6 +44,14 @@ export function LedgerCard({
   const [filter, setFilter] = useState<"all" | TransactionType>("all");
   const [query, setQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
+
+  const handleOpenAll = () => {
+    if (onOpenAllModal) {
+      onOpenAllModal({ filter, query });
+    } else {
+      setModalOpen(true);
+    }
+  };
 
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
   const q = query.trim().toLowerCase();
@@ -83,7 +93,7 @@ export function LedgerCard({
             <button
               type="button"
               className="btn btn-sm btn-outline-light"
-              onClick={() => setModalOpen(true)}
+              onClick={handleOpenAll}
             >
               {t("showAllCount")}
             </button>
@@ -238,7 +248,7 @@ export function LedgerCard({
             <button
               type="button"
               className="btn btn-sm btn-outline-light"
-              onClick={() => setModalOpen(true)}
+              onClick={handleOpenAll}
             >
               {`${t("showAllCount")} (${filtered.length})`}
             </button>
@@ -246,19 +256,21 @@ export function LedgerCard({
         )}
       </div>
 
-      <LedgerModal
-        open={modalOpen}
-        transactions={transactions}
-        wallets={wallets}
-        hideBalance={hideBalance}
-        initialTypeFilter={filter}
-        initialQuery={query}
-        initialWalletFilter={walletFilter}
-        onClose={() => setModalOpen(false)}
-        onDeleteTransaction={onDeleteTransaction}
-        onEditTransaction={onEditTransaction}
-        onDuplicateTransaction={onDuplicateTransaction}
-      />
+      {!onOpenAllModal && (
+        <LedgerModal
+          open={modalOpen}
+          transactions={transactions}
+          wallets={wallets}
+          hideBalance={hideBalance}
+          initialTypeFilter={filter}
+          initialQuery={query}
+          initialWalletFilter={walletFilter}
+          onClose={() => setModalOpen(false)}
+          onDeleteTransaction={onDeleteTransaction}
+          onEditTransaction={onEditTransaction}
+          onDuplicateTransaction={onDuplicateTransaction}
+        />
+      )}
     </section>
   );
 }

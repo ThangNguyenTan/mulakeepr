@@ -784,7 +784,7 @@ button {
 .chart-tooltip {
   position: fixed;
   pointer-events: none;
-  z-index: 100;
+  z-index: 1030;
   padding: 10px 12px;
   border-radius: var(--r-md);
   background: #16181c;
@@ -1472,7 +1472,7 @@ button {
   position: fixed;
   inset: 0;
   background: var(--shadow-backdrop);
-  z-index: 60;
+  z-index: 1000;
 }
 
 .sheet {
@@ -1488,7 +1488,8 @@ button {
   display: flex;
   flex-direction: column;
   transform: translate(-50%, -50%) scale(1);
-  z-index: 70;
+  z-index: 1010;
+  isolation: isolate;
 }
 
 .sheet-header {
@@ -1883,7 +1884,7 @@ button {
   border-radius: var(--r-pill);
   font-size: 14px;
   font-weight: 500;
-  z-index: 90;
+  z-index: 1020;
   display: inline-flex;
   align-items: center;
   gap: 14px;
@@ -2273,9 +2274,9 @@ textarea:focus-visible { outline: none; }
   border-radius: 22px;
   padding: 30px;
   box-shadow: var(--shadow-card);
-  transition: box-shadow 220ms var(--ease-apple), transform 220ms var(--ease-apple);
+  transition: box-shadow 220ms var(--ease-apple);
 }
-.light-card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+.light-card:hover { box-shadow: var(--shadow-card-hover); }
 
 .section-heading {
   font-family: var(--font-display);
@@ -2364,9 +2365,9 @@ textarea:focus-visible { outline: none; }
   border-radius: 22px;
   padding: 30px;
   box-shadow: var(--shadow-card);
-  transition: box-shadow 220ms var(--ease-apple), transform 220ms var(--ease-apple);
+  transition: box-shadow 220ms var(--ease-apple);
 }
-.records-card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+.records-card:hover { box-shadow: var(--shadow-card-hover); }
 .records-card.dragover { background: var(--surface-strong); box-shadow: 0 0 0 2px rgba(33, 88, 245, 0.55); }
 
 .rec-stat-box { background: var(--wash); border-radius: 16px; padding: 16px 18px; }
@@ -2429,9 +2430,9 @@ textarea:focus-visible { outline: none; }
   border-radius: 22px;
   padding: 38px;
   box-shadow: var(--shadow-card);
-  transition: box-shadow 220ms var(--ease-apple), transform 220ms var(--ease-apple);
+  transition: box-shadow 220ms var(--ease-apple);
 }
-.tip-card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+.tip-card:hover { box-shadow: var(--shadow-card-hover); }
 
 .tip-meta-bar { margin-bottom: 24px; }
 .tip-badges { gap: 6px 16px; }
