@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { fmtVnd } from "../../domain/format";
 import type {
   ExpenseCategory,
@@ -107,6 +108,8 @@ export function LedgerModal({
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -114,7 +117,10 @@ export function LedgerModal({
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, onClose]);
 
   useEffect(() => {
@@ -301,7 +307,7 @@ export function LedgerModal({
   const money = (v: number, prefix = "") =>
     hideBalance ? "******** ₫" : `${prefix}${fmtVnd(v, lang)}`;
 
-  return (
+  return createPortal(
     <>
       <div className="sheet-backdrop" onClick={onClose} />
       <aside
@@ -668,6 +674,7 @@ export function LedgerModal({
           </button>
         </div>
       </aside>
-    </>
+    </>,
+    document.body
   );
 }

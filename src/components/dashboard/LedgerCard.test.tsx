@@ -95,6 +95,7 @@ describe("LedgerCard", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Show all$/i }));
     const dialog = screen.getByRole("dialog", { name: /All Transactions/i });
     expect(dialog).toBeInTheDocument();
+    expect(dialog.parentElement).toBe(document.body);
 
     const table = within(dialog).getByRole("table");
     const getBodyRows = () => within(table).getAllByRole("row").slice(1);
