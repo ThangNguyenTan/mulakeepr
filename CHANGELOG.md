@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-22
+
+### Changed
+- **20th-to-19th Spending Cycle:** Updated `computeMonthlyStats` and `computeCategoryBreakdown` (`getSpendingPeriodWindow`) to measure monthly spend, savings rate, safe daily pace, and category breakdown from the 20th of the previous month through the 19th of the current month, displayed on `NetWorthHero` and available as a 1-click `Cycle` filter pill in `LedgerModal`.
+
 ## [1.3.1] - 2026-12-22
 
 ### Fixed
@@ -72,7 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Daily 100k+ VND Tip:** Deterministic daily Vietnam-grounded micro-income and savings tip with streak tracking, saved tips, and custom user tips.
 - **Bilingual `EN | VI` UI:** Instant switching between clean English and natural Vietnamese.
 
-[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.3.2...HEAD
+[1.3.2]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.1...v1.2.2
