@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-22
+
+### Fixed
+- **Overlay Stacking & Bleed-Through:** Lifted `LedgerModal` to the root of `App.tsx`, raised overlay `z-index` values above `body::before` (`1000` backdrop, `1010` modal with `isolation: isolate`, `1020` toast, `1030` chart tooltip), and removed hover `transform` from `.light-card`, `.records-card`, and `.tip-card`.
+
 ## [1.2.1] - 2026-12-22
 
 ### Fixed
@@ -54,7 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Daily 100k+ VND Tip:** Deterministic daily Vietnam-grounded micro-income and savings tip with streak tracking, saved tips, and custom user tips.
 - **Bilingual `EN | VI` UI:** Instant switching between clean English and natural Vietnamese.
 
-[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.1...v1.1.2
