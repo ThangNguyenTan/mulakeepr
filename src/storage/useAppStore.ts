@@ -336,14 +336,22 @@ export function useAppStore() {
     async (payload: {
       cardRecords: CardEmailRecord[];
       transactions: Transaction[];
-      markLoggedIds: string[];
+      markLoggedIds?: string[];
+      deleteCardRecordIds?: string[];
+      deleteTransactionIds?: string[];
     }) => {
       if (!IS_CLOUD_MODE) {
         await db.transaction("rw", [db.cardRecords, db.transactions], async () => {
+          if (payload.deleteCardRecordIds?.length) {
+            await db.cardRecords.bulkDelete(payload.deleteCardRecordIds);
+          }
+          if (payload.deleteTransactionIds?.length) {
+            await db.transactions.bulkDelete(payload.deleteTransactionIds);
+          }
           if (payload.cardRecords.length > 0) {
             await db.cardRecords.bulkPut(payload.cardRecords);
           }
-          for (const id of payload.markLoggedIds) {
+          for (const id of payload.markLoggedIds ?? []) {
             await db.cardRecords.update(id, { logged: true });
           }
           if (payload.transactions.length > 0) {
@@ -356,7 +364,9 @@ export function useAppStore() {
         action: "apply_statement_import",
         cardRecords: payload.cardRecords,
         transactions: payload.transactions,
-        markLoggedIds: payload.markLoggedIds,
+        markLoggedIds: payload.markLoggedIds ?? [],
+        deleteCardRecordIds: payload.deleteCardRecordIds ?? [],
+        deleteTransactionIds: payload.deleteTransactionIds ?? [],
       });
       setCloudData(res.snapshot);
     },

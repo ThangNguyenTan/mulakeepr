@@ -176,8 +176,8 @@ export const en = {
   kindRefund: "Refund",
   kindCancelled: "Cancelled",
   compensatedLabel: "Compensated",
-  stmtVerifyTitle: "Verify Bank Statement",
-  stmtVerifySub: "Upload Cake or VPBank Z statement (.pdf, .csv, .txt) to catch missing or cancelled charges",
+  stmtVerifyTitle: "Import Bank Statement",
+  stmtVerifySub: "Upload Cake or VPBank Z statement (.pdf, .csv, .txt) — wipes old mail sync for that card and uses statement as truth",
   stmtCycleLabel: "Statement Cycle",
   stmtUploadTab: "Upload File",
   stmtPasteTab: "Paste Text",
@@ -187,7 +187,7 @@ export const en = {
   stmtPdfPasswordNeeded: "This PDF requires a password. Enter it below and click Unlock.",
   stmtPdfPasswordPlaceholder: "PDF password (e.g. DOB / ID)",
   stmtUnlockBtn: "Unlock PDF",
-  stmtParseTextBtn: "Compare with Emails",
+  stmtParseTextBtn: "Import Statement",
   stmtNoRowsFound: "Could not detect transaction lines. Try pasting statement lines or exporting CSV.",
   stmtNetLabel: "Statement Net",
   stmtEmailNetLabel: "Emails Net",
@@ -232,8 +232,11 @@ export const en = {
   showLess: "Show less",
   shortcutsBtn: "Shortcuts (?)",
   backupDueHint: "Backup due",
-  stmtAutoSyncedBadge: "Auto-logged to ledger",
+  stmtAutoSyncedBadge: "Statement applied",
   stmtAlreadySyncedMsg: "All statement items are already in your ledger.",
+  stmtGrossSpendLabel: "Total Spend",
+  stmtRefundsLabel: "Refunds / Credits",
+  stmtRecordsHeading: "Statement Records",
 } as const;
 
 export type TranslationKeys = keyof typeof en;

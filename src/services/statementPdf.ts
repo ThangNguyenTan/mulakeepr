@@ -31,24 +31,35 @@ export async function extractStatementPdfText(
     for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
       const page = await doc.getPage(pageNum);
       const content = await page.getTextContent();
-      const rows = new Map<number, Array<{ x: number; text: string }>>();
+      const rawItems: Array<{ x: number; y: number; text: string }> = [];
 
       for (const rawItem of content.items) {
         const item = rawItem as TextItemLike;
         const str = (item.str ?? "").trim();
         if (!str) continue;
 
-        const y = Math.round((item.transform?.[5] ?? 0) / 3) * 3;
-        const x = item.transform?.[4] ?? 0;
-        const bucket = rows.get(y) ?? [];
-        bucket.push({ x, text: str });
-        rows.set(y, bucket);
+        rawItems.push({
+          x: item.transform?.[4] ?? 0,
+          y: item.transform?.[5] ?? 0,
+          text: str,
+        });
       }
 
-      const sortedY = Array.from(rows.keys()).sort((a, b) => b - a);
-      const lines = sortedY.map((y) => {
-        const cols = rows.get(y)!.sort((a, b) => a.x - b.x);
-        return cols.map((c) => c.text).join(" ");
+      rawItems.sort((a, b) => b.y - a.y || a.x - b.x);
+
+      const clusters: Array<{ y: number; items: Array<{ x: number; text: string }> }> = [];
+      for (const item of rawItems) {
+        const last = clusters[clusters.length - 1];
+        if (last && Math.abs(last.y - item.y) <= 2.5) {
+          last.items.push({ x: item.x, text: item.text });
+        } else {
+          clusters.push({ y: item.y, items: [{ x: item.x, text: item.text }] });
+        }
+      }
+
+      const lines = clusters.map((cluster) => {
+        cluster.items.sort((a, b) => a.x - b.x);
+        return cluster.items.map((c) => c.text).join(" ");
       });
       pageTexts.push(lines.join("\n"));
     }

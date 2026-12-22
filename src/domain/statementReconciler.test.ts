@@ -7,7 +7,7 @@ import {
   reconcileStatement,
   statementItemToCardRecord,
 } from "./statementReconciler";
-import type { CardEmailRecord } from "./types";
+import type { CardEmailRecord, Transaction } from "./types";
 
 describe("statementReconciler & compensation math", () => {
   it("computes net spending after refunds and cancelled alerts", () => {
@@ -41,8 +41,8 @@ describe("statementReconciler & compensation math", () => {
   it("parses extracted PDF statement text and detects CR / refund lines", () => {
     const text = [
       "SAO KE THE TIN DUNG VPBANK Z",
-      "01/12/2026 GRAB* RIDE 65,000 VND",
-      "05/12/2026 HIGHLANDS COFFEE 115,000 VND",
+      "01/12/2026 GRAB* RIDE -65,000 VND",
+      "05/12/2026 HIGHLANDS COFFEE -115,000 VND",
       "07/12/2026 HOAN TIEN GRAB +65,000 VND",
       "Tong du no cuoi ky: 115,000 VND",
     ].join("\n");
@@ -57,8 +57,8 @@ describe("statementReconciler & compensation math", () => {
   it("reconciles statement items against email records within +-3 days and surfaces missing/extra rows", () => {
     const statementItems = parseBankStatementText(
       [
-        "13/12/2026 SHOPEE VN 1,777,930",
-        "15/12/2026 CIRCLE K VN 45,000",
+        "13/12/2026 SHOPEE VN -1,777,930",
+        "15/12/2026 CIRCLE K VN -45,000",
         "16/12/2026 HOAN TIEN SHOPEE +200,000",
       ].join("\n"),
       "Cake"
@@ -121,9 +121,10 @@ describe("statementReconciler & compensation math", () => {
     expect(items[1].amount).toBe(3_500_000);
     expect(items[1].kind).toBe("refund");
 
-    const sync = buildStatementLedgerSync(items, "VPBank", [], "2026-12", 1000);
+    const sync = buildStatementLedgerSync(items, "VPBank", [], [], "2026-12", 1000);
     expect(sync.spendCount).toBe(1);
-    expect(sync.incomeCount).toBe(1);
+    expect(sync.refundCount).toBe(1);
+    expect(sync.wipedMailCount).toBe(0);
     expect(sync.cardRecordsToSave).toHaveLength(2);
     expect(sync.cardRecordsToSave.every((r) => r.logged)).toBe(true);
     expect(sync.transactionsToAdd).toHaveLength(2);
@@ -140,19 +141,19 @@ describe("statementReconciler & compensation math", () => {
     });
   });
 
-  it("auto-logs missing Cake statement items and unlogged email matches without duplicating already-logged ones", () => {
+  it("wipes all old mail-sync records & linked transactions for the uploaded bank while preserving other bank, other months, and manual transactions", () => {
     const items = parseBankStatementText(
       [
-        "13/12/2026 Shopee VN 1,777,930",
-        "14/12/2026 Grab* Ride 45,000",
-        "15/12/2026 Circle K 52,000",
+        "13/12/2026 Shopee VN -1,777,930",
+        "14/12/2026 Grab* Ride -45,000",
+        "15/12/2026 Shopee Cashback 52,000",
       ].join("\n"),
       "Cake"
     );
 
-    const existingEmails: CardEmailRecord[] = [
+    const existingRecords: CardEmailRecord[] = [
       {
-        id: "e-logged",
+        id: "mail-cake-1",
         bank: "Cake",
         cardLabel: "Cake · ••8811",
         dateTime: "13/12/2026 07:33",
@@ -162,29 +163,231 @@ describe("statementReconciler & compensation math", () => {
         channel: "ECOM",
         amount: 1_777_930,
         kind: "spend",
+        messageId: "msg-1",
         logged: true,
       },
       {
-        id: "e-unlogged",
+        id: "mail-cake-2",
         bank: "Cake",
         cardLabel: "Cake · ••8811",
-        dateTime: "14/12/2026 09:00",
-        dateIso: "2026-12-14",
-        merchant: "Grab* Ride",
-        category: "Transport",
-        channel: "ECOM",
-        amount: 45_000,
+        dateTime: "10/11/2026 09:00",
+        dateIso: "2026-11-10",
+        merchant: "Old Cake Mail Other Month",
+        category: "Other",
+        channel: "POS",
+        amount: 99_000,
         kind: "spend",
+        messageId: "msg-2",
         logged: false,
+      },
+      {
+        id: "stmt-cake-2026-12-01-spend-100000-OldStmt",
+        bank: "Cake",
+        cardLabel: "Cake (Stmt · 20)",
+        dateTime: "01/12/2026 12:00",
+        dateIso: "2026-12-01",
+        merchant: "Old Same-Month Stmt",
+        category: "Other",
+        channel: "Credit",
+        amount: 100_000,
+        kind: "spend",
+        logged: true,
+      },
+      {
+        id: "stmt-cake-2026-11-05-spend-250000-NovStmt",
+        bank: "Cake",
+        cardLabel: "Cake (Stmt · 20)",
+        dateTime: "05/11/2026 12:00",
+        dateIso: "2026-11-05",
+        merchant: "Preserved Nov Stmt",
+        category: "Other",
+        channel: "Credit",
+        amount: 250_000,
+        kind: "spend",
+        logged: true,
+      },
+      {
+        id: "mail-vpb-1",
+        bank: "VPBank",
+        cardLabel: "VPBank Credit",
+        dateTime: "14/12/2026 12:00",
+        dateIso: "2026-12-14",
+        merchant: "VPBank Mail Untouched",
+        category: "Food & Dining",
+        channel: "Credit",
+        amount: 120_000,
+        kind: "spend",
+        messageId: "msg-vpb",
+        logged: true,
       },
     ];
 
-    const sync = buildStatementLedgerSync(items, "Cake", existingEmails, "2026-12", 2000);
-    expect(sync.alreadyLoggedCount).toBe(1);
-    expect(sync.markLoggedIds).toEqual(["e-unlogged"]);
-    expect(sync.cardRecordsToSave).toHaveLength(1);
-    expect(sync.cardRecordsToSave[0].logged).toBe(true);
-    expect(sync.transactionsToAdd).toHaveLength(2);
+    const existingTransactions: Transaction[] = [
+      {
+        id: "tx-card-mail-cake-1",
+        type: "expense",
+        amount: 1_777_930,
+        vndAmount: 1_777_930,
+        walletId: "cake",
+        category: "Shopping",
+        note: "Shopee VN",
+        date: "2026-12-13",
+        createdAt: 100,
+      },
+      {
+        id: "tx-card-orphan-cake",
+        type: "expense",
+        amount: 33_000,
+        vndAmount: 33_000,
+        walletId: "cake",
+        category: "Other",
+        note: "Orphaned Mail Tx",
+        date: "2026-12-11",
+        createdAt: 101,
+      },
+      {
+        id: "tx-card-stmt-cake-2026-12-01-spend-100000-OldStmt",
+        type: "expense",
+        amount: 100_000,
+        vndAmount: 100_000,
+        walletId: "cake",
+        category: "Other",
+        note: "Old Same-Month Stmt",
+        date: "2026-12-01",
+        createdAt: 102,
+      },
+      {
+        id: "tx-card-stmt-cake-2026-11-05-spend-250000-NovStmt",
+        type: "expense",
+        amount: 250_000,
+        vndAmount: 250_000,
+        walletId: "cake",
+        category: "Other",
+        note: "Preserved Nov Stmt",
+        date: "2026-11-05",
+        createdAt: 103,
+      },
+      {
+        id: "tx-card-mail-vpb-1",
+        type: "expense",
+        amount: 120_000,
+        vndAmount: 120_000,
+        walletId: "vpbank",
+        category: "Food & Dining",
+        note: "VPBank Mail Untouched",
+        date: "2026-12-14",
+        createdAt: 104,
+      },
+      {
+        id: "tx-manual-cake",
+        type: "expense",
+        amount: 50_000,
+        vndAmount: 50_000,
+        walletId: "cake",
+        category: "Food & Dining",
+        note: "Manual Cash Coffee",
+        date: "2026-12-14",
+        createdAt: 105,
+      },
+    ];
+
+    const sync = buildStatementLedgerSync(
+      items,
+      "Cake",
+      existingRecords,
+      existingTransactions,
+      "2026-12",
+      2000
+    );
+
+    expect(sync.wipedMailCount).toBe(2);
+    expect(sync.replacedStatementCount).toBe(1);
+    expect(sync.deleteCardRecordIds).toEqual([
+      "mail-cake-1",
+      "mail-cake-2",
+      "stmt-cake-2026-12-01-spend-100000-OldStmt",
+    ]);
+    expect(sync.deleteTransactionIds.sort()).toEqual([
+      "tx-card-mail-cake-1",
+      "tx-card-orphan-cake",
+      "tx-card-stmt-cake-2026-12-01-spend-100000-OldStmt",
+    ]);
+    expect(sync.cardRecordsToSave).toHaveLength(3);
+    expect(sync.transactionsToAdd).toHaveLength(3);
     expect(sync.spendCount).toBe(2);
+    expect(sync.refundCount).toBe(1);
+  });
+
+  it("treats text statement records without a leading minus sign as refunds", () => {
+    const items = parseBankStatementText(
+      [
+        "07/12/2026 SHOPEE VN 65,000 VND",
+        "08/12/2026 GRAB* RIDE 45000",
+      ].join("\n"),
+      "VPBank"
+    );
+
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ dateIso: "2026-12-07", amount: 65_000, kind: "refund" });
+    expect(items[1]).toMatchObject({ dateIso: "2026-12-08", amount: 45_000, kind: "refund" });
+  });
+
+  it("treats text statement records with ASCII, Unicode, or spaced minus signs as spend", () => {
+    const items = parseBankStatementText(
+      [
+        "07/12/2026 SHOPEE VN -65,000 VND",
+        "08/12/2026 GRAB* RIDE \u221245,000 VND",
+        "09/12/2026 HIGHLANDS - 115,000 VND",
+        "10/12/2026 Nap tien dien thoai -65000",
+      ].join("\n"),
+      "Cake"
+    );
+
+    expect(items).toHaveLength(4);
+    expect(items[0]).toMatchObject({ dateIso: "2026-12-07", amount: 65_000, kind: "spend" });
+    expect(items[1]).toMatchObject({ dateIso: "2026-12-08", amount: 45_000, kind: "spend" });
+    expect(items[2]).toMatchObject({ dateIso: "2026-12-09", amount: 115_000, kind: "spend" });
+    expect(items[3]).toMatchObject({ dateIso: "2026-12-10", amount: 65_000, kind: "spend" });
+  });
+
+  it("treats single-Amount-column CSV rows without a minus sign as refunds", () => {
+    const csv = [
+      "Date,Description,Amount",
+      "2026-12-10,Shopee VN,-450000",
+      "2026-12-12,Shopee Adjustment,150000",
+    ].join("\n");
+
+    const items = parseBankStatementCsv(csv, "Cake");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ dateIso: "2026-12-10", amount: 450_000, kind: "spend" });
+    expect(items[1]).toMatchObject({ dateIso: "2026-12-12", amount: 150_000, kind: "refund" });
+  });
+
+  it("parses multi-line wrapped PDF rows, repeated headers, dot/2-digit dates, repayment lines, and 60+ records with unique IDs", () => {
+    const wrappedAndEdge = [
+      "Ngay giao dich | Dien giai | So tien",
+      "13.12.2026 GRAB* RIDE",
+      "HO CHI MINH VN",
+      "-45,000 VND",
+      "13.12.2026 GRAB* RIDE",
+      "-45,000 VND",
+      "14/12/26 Thanh toan du no the tin dung 5,000,000 VND",
+      "Ngay giao dich | Dien giai | So tien",
+      ...Array.from({ length: 60 }, (_, idx) => {
+        const day = String((idx % 20) + 1).padStart(2, "0");
+        return `${day}/12/2026 MERCHANT ${idx + 1} -${(idx + 1) * 10_000} VND`;
+      }),
+    ].join("\n");
+
+    const items = parseBankStatementText(wrappedAndEdge, "Cake");
+    expect(items).toHaveLength(63);
+    expect(items[0]).toMatchObject({ dateIso: "2026-12-13", amount: 45_000, kind: "spend" });
+    expect(items[1]).toMatchObject({ dateIso: "2026-12-13", amount: 45_000, kind: "spend" });
+    expect(items[2]).toMatchObject({ dateIso: "2026-12-14", amount: 5_000_000, kind: "refund" });
+
+    const sync = buildStatementLedgerSync(items, "Cake", [], [], "2026-12", 5000);
+    expect(sync.cardRecordsToSave).toHaveLength(63);
+    expect(new Set(sync.cardRecordsToSave.map((r) => r.id)).size).toBe(63);
+    expect(new Set(sync.transactionsToAdd.map((t) => t.id)).size).toBe(63);
   });
 });

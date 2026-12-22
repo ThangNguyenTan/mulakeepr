@@ -8,8 +8,9 @@ describe("StatementVerifyModal", () => {
     const onSyncStatementToLedger = vi.fn().mockResolvedValue({
       loggedCount: 2,
       spendCount: 1,
-      incomeCount: 1,
-      alreadyLoggedCount: 0,
+      refundCount: 1,
+      wipedMailCount: 5,
+      replacedStatementCount: 0,
     });
 
     render(
@@ -34,11 +35,11 @@ describe("StatementVerifyModal", () => {
       target: {
         value: [
           "18/12/2026 Highlands Coffee -65,000 VND 47,630,000 VND",
-          "19/12/2026 Cashback Credit +3,500,000 VND 51,130,000 VND",
+          "19/12/2026 Cashback Credit 3,500,000 VND 51,130,000 VND",
         ].join("\n"),
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Compare with Emails/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Import Statement/i }));
 
     await waitFor(() => {
       expect(onSyncStatementToLedger).toHaveBeenCalledTimes(1);
@@ -46,6 +47,10 @@ describe("StatementVerifyModal", () => {
     const [items, bank] = onSyncStatementToLedger.mock.calls[0];
     expect(bank).toBe("Cake");
     expect(items).toHaveLength(2);
-    expect(await screen.findByText(/Auto-logged to ledger: 1 expense\(s\), 1 earning\/credit\(s\)/i)).toBeInTheDocument();
+    expect(items[0].kind).toBe("spend");
+    expect(items[1].kind).toBe("refund");
+    expect(
+      await screen.findByText(/Statement applied: 2 record\(s\) \(1 spend, 1 refund\) · Wiped 5 old mail record\(s\)/i)
+    ).toBeInTheDocument();
   });
 });

@@ -73,7 +73,9 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("apply_statement_import"),
     cardRecords: z.array(cardEmailRecordSchema),
     transactions: z.array(transactionSchema),
-    markLoggedIds: z.array(z.string().min(1)),
+    markLoggedIds: z.array(z.string().min(1)).optional().default([]),
+    deleteCardRecordIds: z.array(z.string().min(1)).optional().default([]),
+    deleteTransactionIds: z.array(z.string().min(1)).optional().default([]),
   }),
   z.object({
     action: z.literal("apply_sum_up"),
@@ -271,11 +273,28 @@ export async function POST(request: Request): Promise<Response> {
 
       case "apply_statement_import": {
         const queries = [
+          ...(data.deleteCardRecordIds.length > 0
+            ? [sql`DELETE FROM card_records WHERE id = ANY(${data.deleteCardRecordIds})`]
+            : []),
+          ...(data.deleteTransactionIds.length > 0
+            ? [sql`DELETE FROM transactions WHERE id = ANY(${data.deleteTransactionIds})`]
+            : []),
           ...data.cardRecords.map(
             (r) => sql`
               INSERT INTO card_records (id, bank, card_label, date_time, date_iso, merchant, category, channel, amount, kind, message_id, logged)
-              VALUES (${r.id}, ${r.bank}, ${r.cardLabel}, ${r.dateTime}, ${r.dateIso}, ${r.merchant}, ${r.category}, ${r.channel}, ${r.amount}, ${r.kind ?? "spend"}, ${r.messageId ?? null}, TRUE)
-              ON CONFLICT (id) DO UPDATE SET logged = TRUE
+              VALUES (${r.id}, ${r.bank}, ${r.cardLabel}, ${r.dateTime}, ${r.dateIso}, ${r.merchant}, ${r.category}, ${r.channel}, ${r.amount}, ${r.kind ?? "spend"}, ${r.messageId ?? null}, ${r.logged})
+              ON CONFLICT (id) DO UPDATE SET
+                bank = EXCLUDED.bank,
+                card_label = EXCLUDED.card_label,
+                date_time = EXCLUDED.date_time,
+                date_iso = EXCLUDED.date_iso,
+                merchant = EXCLUDED.merchant,
+                category = EXCLUDED.category,
+                channel = EXCLUDED.channel,
+                amount = EXCLUDED.amount,
+                kind = EXCLUDED.kind,
+                message_id = EXCLUDED.message_id,
+                logged = EXCLUDED.logged
             `
           ),
           ...data.markLoggedIds.map(
@@ -285,7 +304,16 @@ export async function POST(request: Request): Promise<Response> {
             (t) => sql`
               INSERT INTO transactions (id, type, amount, vnd_amount, wallet_id, target_wallet_id, category, note, date, created_at)
               VALUES (${t.id}, ${t.type}, ${t.amount}, ${t.vndAmount}, ${t.walletId}, ${t.targetWalletId ?? null}, ${t.category ?? null}, ${t.note}, ${t.date}, ${t.createdAt})
-              ON CONFLICT (id) DO NOTHING
+              ON CONFLICT (id) DO UPDATE SET
+                type = EXCLUDED.type,
+                amount = EXCLUDED.amount,
+                vnd_amount = EXCLUDED.vnd_amount,
+                wallet_id = EXCLUDED.wallet_id,
+                target_wallet_id = EXCLUDED.target_wallet_id,
+                category = EXCLUDED.category,
+                note = EXCLUDED.note,
+                date = EXCLUDED.date,
+                created_at = EXCLUDED.created_at
             `
           ),
         ];

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtVnd } from "../../domain/format";
 import {
   CARD_CLOSING_DAY,
+  computeCardCycleSummary,
   formatCycleRange,
   formatStatementMonthLabel,
   getDefaultStatementMonth,
@@ -12,8 +13,6 @@ import {
 } from "../../domain/statementCycle";
 import {
   parseBankStatementText,
-  reconcileStatement,
-  statementItemToCardRecord,
   type StatementLineItem,
 } from "../../domain/statementReconciler";
 import type { CardEmailRecord, CardRecordKind } from "../../domain/types";
@@ -26,38 +25,36 @@ import {
 export interface StatementSyncSummary {
   loggedCount: number;
   spendCount: number;
-  incomeCount: number;
-  alreadyLoggedCount: number;
+  refundCount: number;
+  wipedMailCount: number;
+  replacedStatementCount: number;
 }
 
 interface StatementVerifyModalProps {
   open: boolean;
-  records: CardEmailRecord[];
+  records?: CardEmailRecord[];
   todayIso: string;
   initialBank: CardBank;
   initialMonth: string | "all";
   hideBalance?: boolean;
   onClose: () => void;
-  onImportRecords: (records: CardEmailRecord[]) => Promise<number>;
+  onImportRecords?: (records: CardEmailRecord[]) => Promise<number>;
   onSyncStatementToLedger?: (
     items: StatementLineItem[],
     bank: CardBank,
     statementMonth: string
   ) => Promise<StatementSyncSummary>;
-  onMarkKind: (id: string, kind: CardRecordKind) => Promise<void>;
+  onMarkKind?: (id: string, kind: CardRecordKind) => Promise<void>;
 }
 
 export function StatementVerifyModal({
   open,
-  records,
   todayIso,
   initialBank,
   initialMonth,
   hideBalance = false,
   onClose,
-  onImportRecords,
   onSyncStatementToLedger,
-  onMarkKind,
 }: StatementVerifyModalProps) {
   const { lang, t } = useI18n();
   const money = (v: number) => (hideBalance ? "******** ₫" : fmtVnd(v, lang));
@@ -76,6 +73,7 @@ export function StatementVerifyModal({
   const [error, setError] = useState<string | null>(null);
   const [statementItems, setStatementItems] = useState<StatementLineItem[] | null>(null);
   const [syncSummary, setSyncSummary] = useState<StatementSyncSummary | null>(null);
+  const [showAllItems, setShowAllItems] = useState(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -85,6 +83,7 @@ export function StatementVerifyModal({
     setStatementMonth(initialMonth === "all" ? defaultMonth : initialMonth);
     setStatementItems(null);
     setSyncSummary(null);
+    setShowAllItems(false);
     setError(null);
     setFileName(null);
     setPendingPdfFile(null);
@@ -97,10 +96,10 @@ export function StatementVerifyModal({
     return [-3, -2, -1, 0, 1].map((delta) => shiftStatementMonth(defaultMonth, delta));
   }, [defaultMonth]);
 
-  const report = useMemo(() => {
-    if (!statementItems) return null;
-    return reconcileStatement(statementItems, records, bank, statementMonth);
-  }, [statementItems, records, bank, statementMonth]);
+  const statementSummary = useMemo(() => {
+    if (!statementItems || statementItems.length === 0) return null;
+    return computeCardCycleSummary(statementItems);
+  }, [statementItems]);
 
   if (!open) return null;
 
@@ -113,6 +112,7 @@ export function StatementVerifyModal({
       return;
     }
     setError(null);
+    setShowAllItems(false);
     setStatementItems(parsed);
     if (onSyncStatementToLedger) {
       const res = await onSyncStatementToLedger(parsed, targetBank, statementMonth);
@@ -120,7 +120,7 @@ export function StatementVerifyModal({
     }
   };
 
-  const handleFile = async (file: File, pw?: string) => {
+  const handleFile = async (file: File, pw?: string, targetBank: CardBank = bank) => {
     setParsing(true);
     setError(null);
     setFileName(file.name);
@@ -130,12 +130,12 @@ export function StatementVerifyModal({
         setPendingPdfFile(file);
         const res = await extractStatementPdfText(file, pw);
         setNeedsPassword(false);
-        await parseRawText(res.text, bank);
+        await parseRawText(res.text, targetBank);
       } else {
         setPendingPdfFile(null);
         setNeedsPassword(false);
         const text = await file.text();
-        await parseRawText(text, bank);
+        await parseRawText(text, targetBank);
       }
     } catch (err) {
       if (err instanceof PdfPasswordRequiredError) {
@@ -180,8 +180,12 @@ export function StatementVerifyModal({
                     className={bank === b ? "active" : ""}
                     onClick={() => {
                       setBank(b);
-                      if (pendingPdfFile) void handleFile(pendingPdfFile, pdfPassword);
-                      else if (pastedText.trim()) void parseRawText(pastedText, b);
+                      setStatementItems(null);
+                      setSyncSummary(null);
+                      setPendingPdfFile(null);
+                      setFileName(null);
+                      setError(null);
+                      setShowAllItems(false);
                     }}
                   >
                     {b === "Cake" ? `Cake (${CARD_CLOSING_DAY.Cake})` : `VPBank Z (${CARD_CLOSING_DAY.VPBank})`}
@@ -320,7 +324,7 @@ export function StatementVerifyModal({
               <textarea
                 className="text-input mono"
                 style={{ height: 132, padding: 12, resize: "vertical" }}
-                placeholder="13/12/2026 Shopee VN 1,777,930&#10;14/12/2026 Hoan tien Shopee +150,000"
+                placeholder="13/12/2026 Shopee VN -1,777,930&#10;14/12/2026 Hoan tien Shopee 150,000"
                 value={pastedText}
                 onChange={(e) => setPastedText(e.target.value)}
               />
@@ -352,136 +356,68 @@ export function StatementVerifyModal({
             >
               <CheckCircle2 size={16} strokeWidth={2} />
               <span>
-                {syncSummary.loggedCount > 0
-                  ? lang === "vi"
-                    ? `${t("stmtAutoSyncedBadge")}: ${syncSummary.spendCount} chi tiêu, ${syncSummary.incomeCount} thu nhập`
-                    : `${t("stmtAutoSyncedBadge")}: ${syncSummary.spendCount} expense(s), ${syncSummary.incomeCount} earning/credit(s)`
-                  : t("stmtAlreadySyncedMsg")}
+                {lang === "vi"
+                  ? `${t("stmtAutoSyncedBadge")}: ${syncSummary.loggedCount} mục (${syncSummary.spendCount} chi tiêu, ${syncSummary.refundCount} hoàn tiền)${syncSummary.wipedMailCount > 0 ? ` · Đã xóa ${syncSummary.wipedMailCount} email cũ` : ""}`
+                  : `${t("stmtAutoSyncedBadge")}: ${syncSummary.loggedCount} record(s) (${syncSummary.spendCount} spend, ${syncSummary.refundCount} refund)${syncSummary.wipedMailCount > 0 ? ` · Wiped ${syncSummary.wipedMailCount} old mail record(s)` : ""}`}
               </span>
             </div>
           )}
 
-          {report && (
+          {statementItems && statementItems.length > 0 && statementSummary && (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className="stmt-kpi-grid">
                 <div className="sumup-stat">
+                  <div className="sumup-stat-label">{t("stmtGrossSpendLabel")}</div>
+                  <div className="sumup-stat-val down">{money(statementSummary.grossSpend)}</div>
+                </div>
+                <div className="sumup-stat">
+                  <div className="sumup-stat-label">{t("stmtRefundsLabel")}</div>
+                  <div className="sumup-stat-val up">{money(statementSummary.compensated)}</div>
+                </div>
+                <div className="sumup-stat">
                   <div className="sumup-stat-label">{t("stmtNetLabel")}</div>
-                  <div className="sumup-stat-val">{money(report.statementSummary.netSpend)}</div>
-                </div>
-                <div className="sumup-stat">
-                  <div className="sumup-stat-label">{t("stmtEmailNetLabel")}</div>
-                  <div className="sumup-stat-val">{money(report.emailSummary.netSpend)}</div>
-                </div>
-                <div className="sumup-stat">
-                  <div className="sumup-stat-label">{t("stmtDiffLabel")}</div>
-                  <div
-                    className={`sumup-stat-val ${report.diffVnd === 0 ? "up" : "down"}`}
-                    style={{ display: "flex", alignItems: "center", gap: 6 }}
-                  >
-                    {report.diffVnd === 0 && <CheckCircle2 size={15} strokeWidth={2} />}
-                    <span>
-                      {report.diffVnd === 0
-                        ? t("stmtMatchedBadge")
-                        : `${report.diffVnd > 0 ? "+" : ""}${money(report.diffVnd)}`}
-                    </span>
-                  </div>
+                  <div className="sumup-stat-val">{money(statementSummary.netSpend)}</div>
                 </div>
               </div>
 
-              {report.missingFromEmails.length > 0 && (
-                <div className="stmt-section">
-                  <div className="stmt-section-head">
-                    <span>
-                      {t("stmtMissingHeading")} ({report.missingFromEmails.length})
-                    </span>
+              <div className="stmt-section">
+                <div className="stmt-section-head">
+                  <span>
+                    {t("stmtRecordsHeading")} ({statementItems.length})
+                  </span>
+                  {statementItems.length > 25 && (
                     <button
                       type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={() => {
-                        const toImport = report.missingFromEmails.map((item) =>
-                          statementItemToCardRecord(item)
-                        );
-                        void onImportRecords(toImport);
-                      }}
+                      className="btn btn-sm btn-outline-light"
+                      onClick={() => setShowAllItems((v) => !v)}
                     >
-                      {t("stmtImportMissingBtn")}
+                      {showAllItems
+                        ? t("showLess")
+                        : `${t("showAllCount")} (${statementItems.length})`}
                     </button>
-                  </div>
-                  {report.missingFromEmails.map((item) => (
+                  )}
+                </div>
+                {(showAllItems ? statementItems : statementItems.slice(0, 25)).map((item) => {
+                  const isCredit = item.kind === "refund" || item.kind === "cancelled";
+                  return (
                     <div key={item.id} className="stmt-row">
                       <div style={{ minWidth: 0 }}>
                         <div className="asset-title">{item.description}</div>
                         <div className="asset-meta">
-                          {item.dateIso} · {item.kind}
+                          {item.dateIso} · {item.kind === "refund" ? t("kindRefund") : item.kind === "cancelled" ? t("kindCancelled") : t("kindSpend")}
                         </div>
                       </div>
                       <span
-                        className={`mono ${item.kind === "spend" ? "down" : "up"}`}
+                        className={`mono ${isCredit ? "up" : "down"}`}
                         style={{ fontSize: 13 }}
                       >
-                        {item.kind === "spend" ? "-" : "+"}
+                        {isCredit ? "+" : "-"}
                         {money(item.amount)}
                       </span>
                     </div>
-                  ))}
-                </div>
-              )}
-
-              {report.extraInEmails.length > 0 && (
-                <div className="stmt-section">
-                  <div className="stmt-section-head">
-                    <span>
-                      {t("stmtExtraHeading")} ({report.extraInEmails.length})
-                    </span>
-                  </div>
-                  {report.extraInEmails.map((rec) => (
-                    <div key={rec.id} className="stmt-row">
-                      <div style={{ minWidth: 0 }}>
-                        <div className="asset-title">{rec.merchant}</div>
-                        <div className="asset-meta">
-                          {rec.dateIso} · {money(rec.amount)}
-                        </div>
-                      </div>
-                      {rec.kind !== "cancelled" && (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-light"
-                          onClick={() => void onMarkKind(rec.id, "cancelled")}
-                        >
-                          {t("stmtMarkCancelledBtn")}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {report.matched.length > 0 && (
-                <div className="stmt-section">
-                  <div className="stmt-section-head">
-                    <span>
-                      {t("stmtMatchedHeading")} ({report.matched.length})
-                    </span>
-                  </div>
-                  {report.matched.slice(0, 8).map((m) => (
-                    <div key={m.statementItem.id} className="stmt-row">
-                      <div style={{ minWidth: 0 }}>
-                        <div className="asset-title">{m.emailRecord.merchant}</div>
-                        <div className="asset-meta">
-                          {m.statementItem.dateIso} · {m.emailRecord.kind ?? "spend"}
-                        </div>
-                      </div>
-                      <span
-                        className={`mono ${m.statementItem.kind === "spend" ? "down" : "up"}`}
-                        style={{ fontSize: 13 }}
-                      >
-                        {m.statementItem.kind === "spend" ? "-" : "+"}
-                        {money(m.statementItem.amount)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

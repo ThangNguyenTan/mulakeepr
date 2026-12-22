@@ -717,33 +717,45 @@ export function App() {
             items,
             bank,
             cardRecords,
+            transactions,
             statementMonth
           );
           await store.applyStatementImport({
             cardRecords: sync.cardRecordsToSave,
             transactions: sync.transactionsToAdd,
-            markLoggedIds: sync.markLoggedIds,
+            deleteCardRecordIds: sync.deleteCardRecordIds,
+            deleteTransactionIds: sync.deleteTransactionIds,
           });
-          const loggedCount = sync.transactionsToAdd.length;
-          if (loggedCount > 0) {
+          const loggedCount = sync.cardRecordsToSave.length;
+          if (loggedCount > 0 || sync.wipedMailCount > 0) {
+            const addedRecordIds = sync.cardRecordsToSave.map((r) => r.id);
             const addedTxIds = sync.transactionsToAdd.map((tx) => tx.id);
             showToast(
               prefs.lang === "vi"
-                ? `Đã tự động ghi ${loggedCount} giao dịch từ sao kê vào sổ`
-                : `Auto-logged ${loggedCount} statement item(s) to ledger`,
+                ? sync.wipedMailCount > 0
+                  ? `Đã nhập ${loggedCount} mục sao kê ${bank} & xóa ${sync.wipedMailCount} email cũ`
+                  : `Đã nhập ${loggedCount} mục sao kê ${bank} vào sổ`
+                : sync.wipedMailCount > 0
+                  ? `Applied ${loggedCount} ${bank} statement item(s) & wiped ${sync.wipedMailCount} old mail record(s)`
+                  : `Applied ${loggedCount} ${bank} statement item(s) to ledger`,
               {
                 actionLabel: prefs.lang === "vi" ? "Hoàn tác" : "Undo",
                 duration: 6500,
                 onAction: () => {
-                  void Promise.all(
-                    addedTxIds.map((txId) => store.deleteTransaction(txId))
-                  ).then(() => {
-                    showToast(
-                      prefs.lang === "vi"
-                        ? "Đã hoàn tác ghi sổ sao kê"
-                        : "Statement entries removed"
-                    );
-                  });
+                  void store
+                    .applyStatementImport({
+                      deleteCardRecordIds: addedRecordIds,
+                      deleteTransactionIds: addedTxIds,
+                      cardRecords: sync.removedCardRecords,
+                      transactions: sync.removedTransactions,
+                    })
+                    .then(() => {
+                      showToast(
+                        prefs.lang === "vi"
+                          ? "Đã hoàn tác nhập sao kê"
+                          : "Statement import reverted"
+                      );
+                    });
                 },
               }
             );
@@ -751,8 +763,9 @@ export function App() {
           return {
             loggedCount,
             spendCount: sync.spendCount,
-            incomeCount: sync.incomeCount,
-            alreadyLoggedCount: sync.alreadyLoggedCount,
+            refundCount: sync.refundCount,
+            wipedMailCount: sync.wipedMailCount,
+            replacedStatementCount: sync.replacedStatementCount,
           };
         }}
         onMarkKind={async (id, kind) => {

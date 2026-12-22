@@ -43,7 +43,9 @@ export type CloudMutation =
       action: "apply_statement_import";
       cardRecords: CardEmailRecord[];
       transactions: Transaction[];
-      markLoggedIds: string[];
+      markLoggedIds?: string[];
+      deleteCardRecordIds?: string[];
+      deleteTransactionIds?: string[];
     }
   | {
       action: "apply_sum_up";

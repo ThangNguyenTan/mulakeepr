@@ -2,6 +2,7 @@ import { detectRecordKind, guessExpenseCategory } from "./bankEmailParser";
 import {
   CARD_CLOSING_DAY,
   computeCardCycleSummary,
+  getStatementMonthForDate,
   isRecordInStatementMonth,
   type CardBank,
   type CardCycleSummary,
@@ -33,23 +34,83 @@ export interface ReconciliationReport {
   diffVnd: number;
 }
 
+const MINUS_SIGN_RE = /^\s*[-\u2212\u2013]/;
+const SIGNED_AMOUNT_RE = /^\s*[+\-\u2212\u2013]/;
+
 const SUMMARY_LINE_RE =
-  /tổng\s*cộng|tổng\s*chi|tổng\s*dư|số\s*dư\s*(?:đầu|cuối)|dư\s*nợ|hạn\s*mức|thanh\s*toán\s*tối\s*thiểu|minimum\s*payment|credit\s*limit|opening\s*balance|closing\s*balance|previous\s*balance|statement\s*balance|total\s*(?:amount|due|spend|charges)/i;
+  /tổng\s*(?:cộng|chi|dư|thanh\s*toán|phát\s*sinh|nợ|có|giao\s*dịch)|(?:tổng\s*)?dư\s*nợ\s*(?:đầu|cuối|kỳ|sao\s*kê|hiện\s*tại|tính\s*đến)|số\s*dư\s*(?:đầu|cuối)|hạn\s*mức|thanh\s*toán\s*tối\s*thiểu|kỳ\s*sao\s*kê|statement\s*period|từ\s*ngày.*đến\s*ngày|ngày\s*(?:sao\s*kê|đến\s*hạn|lập\s*sao\s*kê)|minimum\s*payment|credit\s*limit|opening\s*balance|closing\s*balance|previous\s*balance|beginning\s*balance|ending\s*balance|new\s*balance|statement\s*balance|payment\s*due\s*date|statement\s*date|due\s*date|total\s*(?:amount|due|spend|charges|payment|credit|debit|fee|interest)/i;
+
+const TABLE_HEADER_RE =
+  /ngày\s*giao\s*dịch.*(?:số\s*tiền|diễn\s*giải|nội\s*dung)|transaction\s*date.*(?:amount|description)/i;
+
+const DATE_TOKEN_RE =
+  /\b(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}[/.-]\d{1,2}[/.-]\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2})\b/g;
+
+const AMT_RE =
+  /(?<![/\dA-Za-z])([+\-\u2212\u2013]\s*(?:\d{1,3}(?:[.,]\d{3})+|\d{3,10})|\d{1,3}(?:[.,]\d{3})+|\d{5,10})(?![/\d])\s*(VND|VNĐ|đ|d|CR|DR)?\b/gi;
+
+function isValidDayMonth(day: number, month: number): boolean {
+  return month >= 1 && month <= 12 && day >= 1 && day <= 31;
+}
 
 function normalizeDateToken(raw: string): string | null {
-  const dmy = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (dmy) {
-    const dd = dmy[1].padStart(2, "0");
-    const mm = dmy[2].padStart(2, "0");
-    return `${dmy[3]}-${mm}-${dd}`;
+  const dmy4 = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (dmy4) {
+    const day = Number(dmy4[1]);
+    const month = Number(dmy4[2]);
+    if (!isValidDayMonth(day, month)) return null;
+    return `${dmy4[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
-  const ymd = raw.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
-  if (ymd) {
-    const mm = ymd[2].padStart(2, "0");
-    const dd = ymd[3].padStart(2, "0");
-    return `${ymd[1]}-${mm}-${dd}`;
+  const ymd4 = raw.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/);
+  if (ymd4) {
+    const month = Number(ymd4[2]);
+    const day = Number(ymd4[3]);
+    if (!isValidDayMonth(day, month)) return null;
+    return `${ymd4[1]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+  const dmy2 = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2})$/);
+  if (dmy2) {
+    const day = Number(dmy2[1]);
+    const month = Number(dmy2[2]);
+    if (!isValidDayMonth(day, month)) return null;
+    return `20${dmy2[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
   return null;
+}
+
+function extractFirstDateIso(line: string): string | null {
+  for (const m of line.matchAll(DATE_TOKEN_RE)) {
+    const iso = normalizeDateToken(m[1]);
+    if (iso) return iso;
+  }
+  return null;
+}
+
+function pickAmountToken(
+  lineWithoutDates: string
+): { raw: string; val: number; suffix: string } | null {
+  const matches = Array.from(lineWithoutDates.matchAll(AMT_RE));
+  if (matches.length === 0) return null;
+
+  let picked: { raw: string; val: number; suffix: string } | null = null;
+  for (let j = matches.length - 1; j >= 0; j--) {
+    const m = matches[j];
+    const raw = m[1];
+    const suffix = (m[2] || "").toUpperCase();
+    const val = parseVndNumber(raw);
+    if (val > 500_000_000) continue;
+    const isValidSize =
+      val >= 1000 || (val >= 100 && (SIGNED_AMOUNT_RE.test(raw) || Boolean(suffix)));
+    if (!isValidSize) continue;
+
+    if (SIGNED_AMOUNT_RE.test(raw) || suffix === "CR" || suffix === "DR") {
+      return { raw, val, suffix };
+    }
+    if (!picked) {
+      picked = { raw, val, suffix };
+    }
+  }
+  return picked;
 }
 
 function parseVndNumber(token: string): number {
@@ -135,20 +196,16 @@ export function parseBankStatementCsv(
   for (let i = startRow; i < rows.length; i++) {
     const cells = rows[i];
     const joined = cells.join(" ");
-    if (!joined || SUMMARY_LINE_RE.test(joined)) continue;
+    if (!joined || SUMMARY_LINE_RE.test(joined) || TABLE_HEADER_RE.test(joined)) continue;
 
     let dateIso: string | null = null;
     if (dateCol >= 0 && cells[dateCol]) {
-      const m = cells[dateCol].match(/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/);
-      if (m) dateIso = normalizeDateToken(m[0]);
+      dateIso = extractFirstDateIso(cells[dateCol]);
     }
     if (!dateIso) {
       for (const cell of cells) {
-        const m = cell.match(/\d{1,4}[/-]\d{1,2}[/-]\d{1,4}/);
-        if (m) {
-          dateIso = normalizeDateToken(m[0]);
-          if (dateIso) break;
-        }
+        dateIso = extractFirstDateIso(cell);
+        if (dateIso) break;
       }
     }
     if (!dateIso) continue;
@@ -164,23 +221,28 @@ export function parseBankStatementCsv(
       if (kind === "spend") kind = "refund";
     } else if (debitAmt > 0) {
       amount = debitAmt;
+      kind = "spend";
     } else if (amountCol >= 0 && cells[amountCol]) {
       const rawAmt = cells[amountCol];
       amount = parseVndNumber(rawAmt);
-      if (/^\s*\+/.test(rawAmt) || /\bCR\b/i.test(rawAmt)) {
-        if (kind === "spend") kind = "refund";
+      if (MINUS_SIGN_RE.test(rawAmt) || /\bDR\b/i.test(rawAmt)) {
+        kind = "spend";
+      } else {
+        kind = kind === "cancelled" ? "cancelled" : "refund";
       }
     } else {
-      const amtMatch = joined.match(/([+-]?\s*\d{1,3}(?:[.,]\d{3})+|\b\d{4,10})\s*(?:VND|đ|CR)?/i);
-      if (amtMatch) {
-        amount = parseVndNumber(amtMatch[1]);
-        if (/^\s*\+/.test(amtMatch[1]) || /\bCR\b/i.test(amtMatch[0])) {
-          if (kind === "spend") kind = "refund";
+      const picked = pickAmountToken(joined.replace(DATE_TOKEN_RE, " "));
+      if (picked) {
+        amount = picked.val;
+        if (MINUS_SIGN_RE.test(picked.raw) || picked.suffix === "DR") {
+          kind = "spend";
+        } else {
+          kind = kind === "cancelled" ? "cancelled" : "refund";
         }
       }
     }
 
-    if (amount < 1000) continue;
+    if (amount < 100) continue;
 
     const descCandidate =
       (descCol >= 0 ? cells[descCol] : "") ||
@@ -229,49 +291,58 @@ export function parseBankStatementText(
     .map((l) => l.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 
-  const items: StatementLineItem[] = [];
-  const dateRe = /\b(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}[/-]\d{1,2}[/-]\d{1,2})\b/;
-  const amtRe = /([+-]?\s*\d{1,3}(?:[.,]\d{3})+|\b\d{5,10})\s*(VND|VNĐ|đ|d|CR|DR)?\b/gi;
-
+  // Coalesce wrapped multi-line statement rows (common in Cake / VPBank PDFs)
+  const coalescedLines: string[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (SUMMARY_LINE_RE.test(line)) continue;
+    let cur = lines[i];
+    if (SUMMARY_LINE_RE.test(cur) || TABLE_HEADER_RE.test(cur)) continue;
 
-    const dateMatch = line.match(dateRe);
-    if (!dateMatch) continue;
+    const dateIso = extractFirstDateIso(cur);
+    if (dateIso) {
+      let lookahead = 0;
+      while (
+        !pickAmountToken(cur.replace(DATE_TOKEN_RE, " ")) &&
+        lookahead < 3 &&
+        i + 1 < lines.length
+      ) {
+        const next = lines[i + 1];
+        if (
+          SUMMARY_LINE_RE.test(next) ||
+          TABLE_HEADER_RE.test(next) ||
+          extractFirstDateIso(next)
+        ) {
+          break;
+        }
+        cur = `${cur} ${next}`;
+        i++;
+        lookahead++;
+      }
+    }
+    coalescedLines.push(cur);
+  }
 
-    const dateIso = normalizeDateToken(dateMatch[1]);
+  const items: StatementLineItem[] = [];
+  for (let i = 0; i < coalescedLines.length; i++) {
+    const line = coalescedLines[i];
+    if (SUMMARY_LINE_RE.test(line) || TABLE_HEADER_RE.test(line)) continue;
+
+    const dateIso = extractFirstDateIso(line);
     if (!dateIso) continue;
 
-    const matches = Array.from(line.matchAll(amtRe));
-    if (matches.length === 0) continue;
-
-    // Prefer explicit signed (+/-) or CR/DR amount token (handles lines with trailing running balance)
-    let picked: { raw: string; val: number; suffix: string } | null = null;
-    for (let j = matches.length - 1; j >= 0; j--) {
-      const m = matches[j];
-      const val = parseVndNumber(m[1]);
-      if (val < 1000 || val > 500_000_000) continue;
-      const raw = m[1];
-      const suffix = (m[2] || "").toUpperCase();
-      if (/^\s*[+-]/.test(raw) || suffix === "CR" || suffix === "DR") {
-        picked = { raw, val, suffix };
-        break;
-      }
-      if (!picked) {
-        picked = { raw, val, suffix };
-      }
-    }
+    const lineWithoutDates = line.replace(DATE_TOKEN_RE, " ");
+    const picked = pickAmountToken(lineWithoutDates);
     if (!picked) continue;
 
-    let kind: CardRecordKind = detectRecordKind(line, picked.raw);
-    if (kind === "spend" && picked.suffix === "CR") {
-      kind = "refund";
+    let kind: CardRecordKind;
+    if (MINUS_SIGN_RE.test(picked.raw) || picked.suffix === "DR") {
+      kind = "spend";
+    } else {
+      const detected = detectRecordKind(line, picked.raw);
+      kind = detected === "cancelled" ? "cancelled" : "refund";
     }
 
-    const description = line
-      .replace(new RegExp(dateRe.source, "g"), " ")
-      .replace(amtRe, " ")
+    const description = lineWithoutDates
+      .replace(AMT_RE, " ")
       .replace(/\b(?:VND|VNĐ|CR|DR)\b/gi, " ")
       .replace(/[|•*]+/g, " ")
       .replace(/\s+/g, " ")
@@ -385,13 +456,15 @@ export function reconcileStatement(
 
 export function statementItemToCardRecord(
   item: StatementLineItem,
-  logged = false
+  logged = false,
+  occurrenceIndex = 0
 ): CardEmailRecord {
   const [y, m, d] = item.dateIso.split("-");
   const dateTime = y && m && d ? `${d}/${m}/${y} 12:00` : item.dateIso;
   const bank: CardBank = item.bank;
+  const baseId = `stmt-${bank.toLowerCase()}-${item.dateIso}-${item.kind}-${item.amount}-${item.description.slice(0, 20)}`;
   return {
-    id: `stmt-${bank.toLowerCase()}-${item.dateIso}-${item.amount}-${item.description.slice(0, 20)}`,
+    id: occurrenceIndex > 0 ? `${baseId}-${occurrenceIndex + 1}` : baseId,
     bank,
     cardLabel:
       bank === "Cake"
@@ -406,6 +479,19 @@ export function statementItemToCardRecord(
     kind: item.kind,
     logged,
   };
+}
+
+export function statementItemsToCardRecords(
+  items: StatementLineItem[],
+  logged = true
+): CardEmailRecord[] {
+  const seenCounts = new Map<string, number>();
+  return items.map((item) => {
+    const key = `${item.bank}-${item.dateIso}-${item.kind}-${item.amount}-${item.description.slice(0, 20)}`;
+    const count = seenCounts.get(key) ?? 0;
+    seenCounts.set(key, count + 1);
+    return statementItemToCardRecord(item, logged, count);
+  });
 }
 
 export function statementRecordToTransaction(
@@ -442,54 +528,110 @@ export function statementRecordToTransaction(
 
 export interface StatementLedgerSyncResult {
   cardRecordsToSave: CardEmailRecord[];
-  markLoggedIds: string[];
   transactionsToAdd: Transaction[];
+  deleteCardRecordIds: string[];
+  deleteTransactionIds: string[];
+  removedCardRecords: CardEmailRecord[];
+  removedTransactions: Transaction[];
   spendCount: number;
-  incomeCount: number;
-  alreadyLoggedCount: number;
+  refundCount: number;
+  wipedMailCount: number;
+  replacedStatementCount: number;
 }
 
 export function buildStatementLedgerSync(
   items: StatementLineItem[],
   source: CardBank,
   existingRecords: CardEmailRecord[],
+  existingTransactions: Transaction[],
   statementMonth: string | "all",
   now: number = Date.now()
 ): StatementLedgerSyncResult {
-  const cardRecordsToSave: CardEmailRecord[] = [];
-  const markLoggedIds: string[] = [];
-  const transactionsToAdd: Transaction[] = [];
-  let spendCount = 0;
-  let incomeCount = 0;
-  let alreadyLoggedCount = 0;
+  const coveredMonths = new Set<string>(
+    items.map((item) => getStatementMonthForDate(item.dateIso, source))
+  );
+  if (statementMonth !== "all") {
+    coveredMonths.add(statementMonth);
+  }
 
-  const report = reconcileStatement(items, existingRecords, source, statementMonth);
+  const removedCardRecords: CardEmailRecord[] = [];
+  const preservedTxIds = new Set<string>();
+  let wipedMailCount = 0;
+  let replacedStatementCount = 0;
 
-  report.missingFromEmails.forEach((item, idx) => {
-    const rec = statementItemToCardRecord(item, true);
-    cardRecordsToSave.push(rec);
-    transactionsToAdd.push(statementRecordToTransaction(rec, now + idx));
-    if (item.kind === "refund" || item.kind === "cancelled") incomeCount++;
-    else spendCount++;
-  });
-
-  report.matched.forEach((m, idx) => {
-    if (m.emailRecord.logged) {
-      alreadyLoggedCount++;
-      return;
+  for (const r of existingRecords) {
+    if (r.bank !== source) continue;
+    if (!r.id.startsWith("stmt-")) {
+      removedCardRecords.push(r);
+      wipedMailCount++;
+    } else if (coveredMonths.has(getStatementMonthForDate(r.dateIso, source))) {
+      removedCardRecords.push(r);
+      replacedStatementCount++;
+    } else {
+      preservedTxIds.add(`tx-card-${r.id}`);
     }
-    markLoggedIds.push(m.emailRecord.id);
-    transactionsToAdd.push(statementRecordToTransaction(m.emailRecord, now + 1000 + idx));
-    if (m.emailRecord.kind === "refund" || m.emailRecord.kind === "cancelled") incomeCount++;
-    else spendCount++;
-  });
+  }
+
+  const cardWalletId = source === "Cake" ? "cake" : "vpbank";
+  const txIdsToDelete = new Set<string>();
+
+  for (const rec of removedCardRecords) {
+    const deterministicId = `tx-card-${rec.id}`;
+    for (const tx of existingTransactions) {
+      if (tx.id === deterministicId) {
+        txIdsToDelete.add(tx.id);
+      } else if (
+        tx.date === rec.dateIso &&
+        tx.amount === rec.amount &&
+        (tx.walletId === cardWalletId || tx.targetWalletId === cardWalletId) &&
+        (tx.note === rec.merchant ||
+          tx.note === `[Refund] ${rec.merchant}` ||
+          tx.note === `[Cancelled] ${rec.merchant}`)
+      ) {
+        txIdsToDelete.add(tx.id);
+      }
+    }
+  }
+
+  for (const tx of existingTransactions) {
+    if (
+      tx.id.startsWith("tx-card-") &&
+      (tx.walletId === cardWalletId || tx.targetWalletId === cardWalletId) &&
+      !preservedTxIds.has(tx.id)
+    ) {
+      txIdsToDelete.add(tx.id);
+    }
+  }
+
+  const removedTransactions = existingTransactions.filter((t) => txIdsToDelete.has(t.id));
+  const deleteCardRecordIds = removedCardRecords.map((r) => r.id);
+  const deleteTransactionIds = removedTransactions.map((t) => t.id);
+
+  const cardRecordsToSave = statementItemsToCardRecords(items, true);
+  const transactionsToAdd = cardRecordsToSave.map((rec, idx) =>
+    statementRecordToTransaction(rec, now + idx)
+  );
+
+  let spendCount = 0;
+  let refundCount = 0;
+  for (const rec of cardRecordsToSave) {
+    if (rec.kind === "refund" || rec.kind === "cancelled") {
+      refundCount++;
+    } else {
+      spendCount++;
+    }
+  }
 
   return {
     cardRecordsToSave,
-    markLoggedIds,
     transactionsToAdd,
+    deleteCardRecordIds,
+    deleteTransactionIds,
+    removedCardRecords,
+    removedTransactions,
     spendCount,
-    incomeCount,
-    alreadyLoggedCount,
+    refundCount,
+    wipedMailCount,
+    replacedStatementCount,
   };
 }
