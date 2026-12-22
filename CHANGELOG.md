@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-22
+
+### Changed
+- **Statement-First Source of Truth:** Uploading a Cake or VPBank credit card statement (`.pdf`, `.csv`, `.txt`) now wipes all old mail-sync `cardRecords` and linked transactions for that card, replaces overlapping statement months, and keeps the other bank, non-overlapping months, and manual entries intact (with atomic `Undo`).
+- **Unsigned Statement Rows Treated as Refunds:** Any bank statement line without a leading `-` sign (and not in an explicit CSV `Debit` column / `DR` suffix) is classified as a refund/credit, while leading `-` / `−` / `–` rows are treated as spending.
+- **Multi-Page & Large PDF Hardening:** Clustered PDF text extraction (`<= 2.5pt` Y-tolerance), multi-line wrapped row coalescing, repeated header filtering, expanded date formats, unique IDs for identical same-day transactions, and expandable full statement preview.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added
@@ -32,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Daily 100k+ VND Tip:** Deterministic daily Vietnam-grounded micro-income and savings tip with streak tracking, saved tips, and custom user tips.
 - **Bilingual `EN | VI` UI:** Instant switching between clean English and natural Vietnamese.
 
-[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ThangNguyenTan/mulakeepr/releases/tag/v1.0.0
