@@ -2859,3 +2859,64 @@ select.text-input {
 .records-table td.down {
   color: var(--semantic-down);
 }
+
+/* All Transactions Table Modal */
+.sheet.sheet-xl {
+  width: min(1120px, calc(100vw - 32px));
+  max-height: 90vh;
+}
+
+.ledger-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ledger-modal-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.ledger-modal-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ledger-modal-table-wrap {
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.ledger-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 6px;
+  transition: color 140ms var(--ease-apple), background-color 140ms var(--ease-apple);
+}
+
+.ledger-sort-btn:hover {
+  color: var(--ink);
+  background: var(--surface-soft);
+}
+
+@media (max-width: 720px) {
+  .ledger-modal-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ledger-modal-summary {
+    grid-template-columns: 1fr;
+  }
+}

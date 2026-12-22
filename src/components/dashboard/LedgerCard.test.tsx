@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { Transaction, Wallet } from "../../domain/types";
@@ -14,6 +14,13 @@ describe("LedgerCard", () => {
       currency: "VND",
       initialBalance: 0,
     },
+    {
+      id: "acb",
+      name: "ACB Checking",
+      type: "bank",
+      currency: "VND",
+      initialBalance: 0,
+    },
   ];
 
   const transactions: Transaction[] = [
@@ -26,7 +33,7 @@ describe("LedgerCard", () => {
       targetWalletId: "cake",
       note: "[Refund] Shopee VN",
       date: "2026-12-21",
-      createdAt: 2,
+      createdAt: 3,
     },
     {
       id: "tx-spend-1",
@@ -36,7 +43,17 @@ describe("LedgerCard", () => {
       walletId: "cake",
       category: "Food & Dining",
       note: "Highlands Coffee",
-      date: "2026-12-21",
+      date: "2026-12-20",
+      createdAt: 2,
+    },
+    {
+      id: "tx-income-1",
+      type: "income",
+      amount: 5_000_000,
+      vndAmount: 5_000_000,
+      walletId: "acb",
+      note: "Salary Deposit",
+      date: "2026-12-19",
       createdAt: 1,
     },
   ];
@@ -60,5 +77,54 @@ describe("LedgerCard", () => {
 
     const spendAmount = screen.getByText("-65,000 ₫");
     expect(spendAmount).toHaveClass("asset-amount", "down");
+  });
+
+  it("opens All Transactions modal on Show all with sorting, filtering, and Escape close", () => {
+    render(
+      <I18nProvider lang="en" setLang={vi.fn()}>
+        <LedgerCard
+          transactions={transactions}
+          wallets={wallets}
+          searchInputRef={createRef<HTMLInputElement>()}
+          onDeleteTransaction={vi.fn()}
+          onEditTransaction={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Show all$/i }));
+    const dialog = screen.getByRole("dialog", { name: /All Transactions/i });
+    expect(dialog).toBeInTheDocument();
+
+    const table = within(dialog).getByRole("table");
+    const getBodyRows = () => within(table).getAllByRole("row").slice(1);
+    expect(getBodyRows()).toHaveLength(3);
+
+    // Sort by Amount descending (+5,000,000 first), then toggle ascending (-65,000 first)
+    const amountSortBtn = within(dialog).getByRole("button", { name: /Amount/i });
+    fireEvent.click(amountSortBtn);
+    expect(within(getBodyRows()[0]).getByText("Salary Deposit")).toBeInTheDocument();
+
+    fireEvent.click(amountSortBtn);
+    expect(within(getBodyRows()[0]).getByText("Highlands Coffee")).toBeInTheDocument();
+
+    // Filter by Refunds pill
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Refunds$/i }));
+    expect(getBodyRows()).toHaveLength(1);
+    expect(within(getBodyRows()[0]).getByText("[Refund] Shopee VN")).toBeInTheDocument();
+
+    // Clear filters restores all 3 rows
+    fireEvent.click(within(dialog).getByRole("button", { name: /Clear filters/i }));
+    expect(getBodyRows()).toHaveLength(3);
+
+    // Search narrows rows
+    const modalSearch = within(dialog).getByRole("searchbox");
+    fireEvent.change(modalSearch, { target: { value: "Highlands" } });
+    expect(getBodyRows()).toHaveLength(1);
+    expect(within(getBodyRows()[0]).getByText("Highlands Coffee")).toBeInTheDocument();
+
+    // Pressing Escape closes the modal
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: /All Transactions/i })).not.toBeInTheDocument();
   });
 });

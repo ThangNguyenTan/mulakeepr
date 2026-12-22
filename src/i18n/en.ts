@@ -237,6 +237,20 @@ export const en = {
   stmtGrossSpendLabel: "Total Spend",
   stmtRefundsLabel: "Refunds / Credits",
   stmtRecordsHeading: "Statement Records",
+  allTransactionsTitle: "All Transactions",
+  filterRefund: "Refunds",
+  allWallets: "All Wallets",
+  allCategories: "All Categories",
+  colDate: "Date",
+  colNote: "Description",
+  colType: "Type",
+  colWallet: "Wallet",
+  colActions: "Actions",
+  dateFrom: "From",
+  dateTo: "To",
+  inflowLabel: "Inflow & Refunds",
+  outflowLabel: "Outflow",
+  netFlowLabel: "Net",
 } as const;
 
 export type TranslationKeys = keyof typeof en;

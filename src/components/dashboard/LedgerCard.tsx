@@ -13,6 +13,7 @@ import { useState } from "react";
 import { fmtVnd } from "../../domain/format";
 import type { Transaction, TransactionType, Wallet } from "../../domain/types";
 import { useI18n } from "../../i18n/I18nContext";
+import { isRefundTransaction, LedgerModal } from "../modals/LedgerModal";
 
 interface LedgerCardProps {
   transactions: Transaction[];
@@ -40,7 +41,7 @@ export function LedgerCard({
   const { lang, t } = useI18n();
   const [filter, setFilter] = useState<"all" | TransactionType>("all");
   const [query, setQuery] = useState("");
-  const [showAll, setShowAll] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const walletMap = new Map(wallets.map((w) => [w.id, w.name]));
   const q = query.trim().toLowerCase();
@@ -57,7 +58,7 @@ export function LedgerCard({
     return !q || tx.note.toLowerCase().includes(q) || wName.includes(q) || targetName.includes(q);
   });
 
-  const visibleTx = showAll ? filtered : filtered.slice(0, 12);
+  const visibleTx = filtered.slice(0, 12);
   const hasFilters = filter !== "all" || Boolean(q) || Boolean(walletFilter);
 
   const filters: Array<{ key: "all" | TransactionType; label: string }> = [
@@ -74,9 +75,20 @@ export function LedgerCard({
         <h2 id="ledgerHeading" className="section-heading">
           {t("recentLedger")}
         </h2>
-        <span className="mono muted" style={{ fontSize: 13 }}>
-          {filtered.length} {lang === "vi" ? "mục" : "entries"}
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span className="mono muted" style={{ fontSize: 13 }}>
+            {filtered.length} {lang === "vi" ? "mục" : "entries"}
+          </span>
+          {transactions.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-light"
+              onClick={() => setModalOpen(true)}
+            >
+              {t("showAllCount")}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="ledger-controls">
@@ -138,10 +150,7 @@ export function LedgerCard({
           </div>
         ) : (
           visibleTx.map((tx) => {
-          const isRefund =
-            tx.walletId === "card_refund" ||
-            tx.note.startsWith("[Refund]") ||
-            tx.note.startsWith("[Cancelled]");
+          const isRefund = isRefundTransaction(tx);
           const isUp = tx.type === "income" || isRefund;
           const isDown = tx.type === "expense";
           const colorCls = hideBalance ? "" : isUp ? "up" : isDown ? "down" : "";
@@ -229,13 +238,27 @@ export function LedgerCard({
             <button
               type="button"
               className="btn btn-sm btn-outline-light"
-              onClick={() => setShowAll((s) => !s)}
+              onClick={() => setModalOpen(true)}
             >
-              {showAll ? t("showLess") : `${t("showAllCount")} (${filtered.length})`}
+              {`${t("showAllCount")} (${filtered.length})`}
             </button>
           </div>
         )}
       </div>
+
+      <LedgerModal
+        open={modalOpen}
+        transactions={transactions}
+        wallets={wallets}
+        hideBalance={hideBalance}
+        initialTypeFilter={filter}
+        initialQuery={query}
+        initialWalletFilter={walletFilter}
+        onClose={() => setModalOpen(false)}
+        onDeleteTransaction={onDeleteTransaction}
+        onEditTransaction={onEditTransaction}
+        onDuplicateTransaction={onDuplicateTransaction}
+      />
     </section>
   );
 }
