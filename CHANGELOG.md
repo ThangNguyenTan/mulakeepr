@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-22
+
+### Fixed
+- **Refund Display & Green Styling:** Displayed card refund/cancelled entries with a leading `+` sign and green (`var(--semantic-up)`) color across the Ledger (`LedgerCard`), Card Records (`CardRecordsBand`), and Statement Modal (`StatementVerifyModal`), and fixed CSS specificity so base ink colors never override `.up` / `.down`.
+
 ## [1.1.1] - 2026-12-22
 
 ### Changed
@@ -39,7 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Daily 100k+ VND Tip:** Deterministic daily Vietnam-grounded micro-income and savings tip with streak tracking, saved tips, and custom user tips.
 - **Bilingual `EN | VI` UI:** Instant switching between clean English and natural Vietnamese.
 
-[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ThangNguyenTan/mulakeepr/releases/tag/v1.0.0
