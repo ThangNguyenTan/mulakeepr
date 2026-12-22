@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-22
+
+### Fixed
+- **Ctrl+K Command Palette Modal:** Portaled `CommandPalette` to `document.body` using the design system's `.sheet-backdrop` and `.sheet` modal classes instead of unstyled `.modal-backdrop`/`.modal-panel` classes, added body scroll locking, and added `ArrowUp`/`ArrowDown` + `Enter` and `Escape` keyboard navigation.
+
 ## [1.3.2] - 2026-12-22
 
 ### Changed
