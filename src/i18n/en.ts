@@ -251,6 +251,13 @@ export const en = {
   inflowLabel: "Inflow & Refunds",
   outflowLabel: "Outflow",
   netFlowLabel: "Net",
+  stmtImportModeLabel: "Import Mode",
+  stmtModeReplace: "Replace Statement",
+  stmtModeAppend: "Append Missing",
+  stmtModeReplaceHint: "Wipes old mail sync for this card and replaces overlapping statement months.",
+  stmtModeAppendHint: "Keeps existing statement records and adds only missing transactions (auto-deduped).",
+  stmtAppendTextBtn: "Append Missing Rows",
+  stmtAppendedBadge: "Missing rows appended",
 } as const;
 
 export type TranslationKeys = keyof typeof en;

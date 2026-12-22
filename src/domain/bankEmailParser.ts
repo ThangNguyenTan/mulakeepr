@@ -49,7 +49,11 @@ export function decodeMimeBody(raw: string): string {
 export function guessExpenseCategory(merchant: string): ExpenseCategory {
   const m = merchant.toLowerCase();
   if (/shopee|lazada|tiki|tiktok|uniqlo|zara/.test(m)) return "Shopping";
-  if (/grabfood|highlands|starbucks|phở|coffee|food|kfc|lotte|pizza/.test(m)) {
+  if (
+    /grabfood|highlands|starbucks|phở|coffee|food|kfc|lotte|pizza|bách\s*ho[áa]\s*xanh|bach\s*hoa\s*xanh|winmart|vinmart|coopmart|co\.opmart|circle\s*k|gs25|7-eleven|ministop|emart|aeon/i.test(
+      m
+    )
+  ) {
     return "Food & Dining";
   }
   if (/grab|be\b|xanh|uber|petrol|bus|vnpay.*taxi/.test(m)) return "Transport";

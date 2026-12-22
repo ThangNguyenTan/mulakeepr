@@ -13,6 +13,7 @@ import {
 } from "../../domain/statementCycle";
 import {
   parseBankStatementText,
+  type StatementImportMode,
   type StatementLineItem,
 } from "../../domain/statementReconciler";
 import type { CardEmailRecord, CardRecordKind } from "../../domain/types";
@@ -28,6 +29,8 @@ export interface StatementSyncSummary {
   refundCount: number;
   wipedMailCount: number;
   replacedStatementCount: number;
+  skippedExistingCount?: number;
+  mode?: StatementImportMode;
 }
 
 interface StatementVerifyModalProps {
@@ -42,7 +45,8 @@ interface StatementVerifyModalProps {
   onSyncStatementToLedger?: (
     items: StatementLineItem[],
     bank: CardBank,
-    statementMonth: string
+    statementMonth: string,
+    mode: StatementImportMode
   ) => Promise<StatementSyncSummary>;
   onMarkKind?: (id: string, kind: CardRecordKind) => Promise<void>;
 }
@@ -63,6 +67,7 @@ export function StatementVerifyModal({
   const [statementMonth, setStatementMonth] = useState<string>(
     initialMonth === "all" ? defaultMonth : initialMonth
   );
+  const [importMode, setImportMode] = useState<StatementImportMode>("replace");
   const [inputMode, setInputMode] = useState<"file" | "paste">("file");
   const [pastedText, setPastedText] = useState("");
   const [pdfPassword, setPdfPassword] = useState("");
@@ -81,6 +86,7 @@ export function StatementVerifyModal({
     if (!open) return;
     setBank(initialBank);
     setStatementMonth(initialMonth === "all" ? defaultMonth : initialMonth);
+    setImportMode("replace");
     setStatementItems(null);
     setSyncSummary(null);
     setShowAllItems(false);
@@ -115,7 +121,7 @@ export function StatementVerifyModal({
     setShowAllItems(false);
     setStatementItems(parsed);
     if (onSyncStatementToLedger) {
-      const res = await onSyncStatementToLedger(parsed, targetBank, statementMonth);
+      const res = await onSyncStatementToLedger(parsed, targetBank, statementMonth, importMode);
       setSyncSummary(res);
     }
   };
@@ -214,6 +220,31 @@ export function StatementVerifyModal({
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          <div className="form-field">
+            <label>{t("stmtImportModeLabel")}</label>
+            <div className="segmented-light" style={{ width: "100%" }}>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                className={importMode === "replace" ? "active" : ""}
+                onClick={() => setImportMode("replace")}
+              >
+                {t("stmtModeReplace")}
+              </button>
+              <button
+                type="button"
+                style={{ flex: 1 }}
+                className={importMode === "append" ? "active" : ""}
+                onClick={() => setImportMode("append")}
+              >
+                {t("stmtModeAppend")}
+              </button>
+            </div>
+            <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+              {importMode === "append" ? t("stmtModeAppendHint") : t("stmtModeReplaceHint")}
             </div>
           </div>
 
@@ -333,7 +364,7 @@ export function StatementVerifyModal({
                 className="btn btn-sm btn-primary"
                 onClick={() => void parseRawText(pastedText, bank)}
               >
-                {t("stmtParseTextBtn")}
+                {importMode === "append" ? t("stmtAppendTextBtn") : t("stmtParseTextBtn")}
               </button>
             </div>
           )}
@@ -356,9 +387,15 @@ export function StatementVerifyModal({
             >
               <CheckCircle2 size={16} strokeWidth={2} />
               <span>
-                {lang === "vi"
-                  ? `${t("stmtAutoSyncedBadge")}: ${syncSummary.loggedCount} mục (${syncSummary.spendCount} chi tiêu, ${syncSummary.refundCount} hoàn tiền)${syncSummary.wipedMailCount > 0 ? ` · Đã xóa ${syncSummary.wipedMailCount} email cũ` : ""}`
-                  : `${t("stmtAutoSyncedBadge")}: ${syncSummary.loggedCount} record(s) (${syncSummary.spendCount} spend, ${syncSummary.refundCount} refund)${syncSummary.wipedMailCount > 0 ? ` · Wiped ${syncSummary.wipedMailCount} old mail record(s)` : ""}`}
+                {syncSummary.mode === "append"
+                  ? syncSummary.loggedCount > 0
+                    ? lang === "vi"
+                      ? `${t("stmtAppendedBadge")}: ${syncSummary.loggedCount} mục (${syncSummary.spendCount} chi tiêu, ${syncSummary.refundCount} hoàn tiền)${(syncSummary.skippedExistingCount ?? 0) > 0 ? ` · Bỏ qua ${syncSummary.skippedExistingCount} mục trùng` : ""}`
+                      : `${t("stmtAppendedBadge")}: ${syncSummary.loggedCount} missing record(s) (${syncSummary.spendCount} spend, ${syncSummary.refundCount} refund)${(syncSummary.skippedExistingCount ?? 0) > 0 ? ` · Skipped ${syncSummary.skippedExistingCount} existing` : ""}`
+                    : t("stmtAlreadySyncedMsg")
+                  : lang === "vi"
+                    ? `${t("stmtAutoSyncedBadge")}: ${syncSummary.loggedCount} mục (${syncSummary.spendCount} chi tiêu, ${syncSummary.refundCount} hoàn tiền)${syncSummary.wipedMailCount > 0 ? ` · Đã xóa ${syncSummary.wipedMailCount} email cũ` : ""}`
+                    : `${t("stmtAutoSyncedBadge")}: ${syncSummary.loggedCount} record(s) (${syncSummary.spendCount} spend, ${syncSummary.refundCount} refund)${syncSummary.wipedMailCount > 0 ? ` · Wiped ${syncSummary.wipedMailCount} old mail record(s)` : ""}`}
               </span>
             </div>
           )}

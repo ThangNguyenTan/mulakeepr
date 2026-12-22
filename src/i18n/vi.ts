@@ -253,4 +253,11 @@ export const vi: Record<TranslationKeys, string> = {
   inflowLabel: "Thu & Hoàn tiền",
   outflowLabel: "Chi tiêu",
   netFlowLabel: "Chênh lệch",
+  stmtImportModeLabel: "Chế độ nhập",
+  stmtModeReplace: "Thay thế sao kê",
+  stmtModeAppend: "Chỉ thêm mục thiếu",
+  stmtModeReplaceHint: "Xóa dữ liệu email cũ của thẻ này và thay thế các kỳ sao kê trùng.",
+  stmtModeAppendHint: "Giữ nguyên sao kê hiện có và chỉ thêm các giao dịch còn thiếu (tự động lọc trùng).",
+  stmtAppendTextBtn: "Thêm các mục thiếu",
+  stmtAppendedBadge: "Đã thêm mục thiếu",
 };

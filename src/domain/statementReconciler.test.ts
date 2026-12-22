@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeCardCycleSummary } from "./statementCycle";
 import {
+  buildStatementAppendSync,
   buildStatementLedgerSync,
   parseBankStatementCsv,
   parseBankStatementText,
@@ -389,5 +390,88 @@ describe("statementReconciler & compensation math", () => {
     expect(sync.cardRecordsToSave).toHaveLength(63);
     expect(new Set(sync.cardRecordsToSave.map((r) => r.id)).size).toBe(63);
     expect(new Set(sync.transactionsToAdd.map((t) => t.id)).size).toBe(63);
+  });
+
+  it("parses Vietnamese dot-formatted đ lines with timestamps and categorizes Bach Hoa Xanh as Food & Dining", () => {
+    const raw = [
+      "19/12/2026 21:34 SHOPEE VIỆT NAM -77.900 đ",
+      "19/12/2026 07:56 BÁCH HOÁ XANH -215.000 đ",
+      "19/12/2026 08:29 SHOPEE VIỆT NAM +1.664.262 đ",
+    ].join("\n");
+
+    const items = parseBankStatementText(raw, "Cake");
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({
+      dateIso: "2026-12-19",
+      description: "SHOPEE VIỆT NAM",
+      amount: 77_900,
+      kind: "spend",
+    });
+    expect(items[1]).toMatchObject({
+      dateIso: "2026-12-19",
+      description: "BÁCH HOÁ XANH",
+      amount: 215_000,
+      kind: "spend",
+    });
+    expect(items[2]).toMatchObject({
+      dateIso: "2026-12-19",
+      description: "SHOPEE VIỆT NAM",
+      amount: 1_664_262,
+      kind: "refund",
+    });
+
+    const rec = statementItemToCardRecord(items[1], true);
+    expect(rec.category).toBe("Food & Dining");
+  });
+
+  it("appends only missing records via multiset dedup without deleting existing records", () => {
+    const existing: CardEmailRecord[] = [
+      {
+        id: "stmt-cake-2026-12-19-spend-1610268-SHOPEE",
+        bank: "Cake",
+        cardLabel: "Cake (Stmt · 20)",
+        dateTime: "19/12/2026 12:00",
+        dateIso: "2026-12-19",
+        merchant: "SHOPEE VIỆT NAM",
+        category: "Shopping",
+        channel: "Credit",
+        amount: 1_610_268,
+        kind: "spend",
+        logged: true,
+      },
+      {
+        id: "stmt-cake-2026-12-19-spend-77900-SHOPEE",
+        bank: "Cake",
+        cardLabel: "Cake (Stmt · 20)",
+        dateTime: "19/12/2026 12:00",
+        dateIso: "2026-12-19",
+        merchant: "SHOPEE VIỆT NAM",
+        category: "Shopping",
+        channel: "Credit",
+        amount: 77_900,
+        kind: "spend",
+        logged: true,
+      },
+    ];
+
+    const items = parseBankStatementText(
+      [
+        "19/12/2026 21:34 SHOPEE VIỆT NAM -77.900 đ",
+        "19/12/2026 11:24 SHOPEE VIỆT NAM -1.610.268 đ",
+        "19/12/2026 11:23 SHOPEE VIỆT NAM -1.610.268 đ",
+        "19/12/2026 11:23 SHOPEE VIỆT NAM +1.610.268 đ",
+      ].join("\n"),
+      "Cake"
+    );
+
+    const sync = buildStatementAppendSync(items, "Cake", existing, 9000);
+    expect(sync.deleteCardRecordIds).toEqual([]);
+    expect(sync.deleteTransactionIds).toEqual([]);
+    expect(sync.wipedMailCount).toBe(0);
+    expect(sync.skippedExistingCount).toBe(2);
+    expect(sync.cardRecordsToSave).toHaveLength(2);
+    expect(sync.spendCount).toBe(1);
+    expect(sync.refundCount).toBe(1);
+    expect(new Set([...existing.map((r) => r.id), ...sync.cardRecordsToSave.map((r) => r.id)]).size).toBe(4);
   });
 });

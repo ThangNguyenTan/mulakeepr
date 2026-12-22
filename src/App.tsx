@@ -47,7 +47,9 @@ import { StatementVerifyModal } from "./components/modals/StatementVerifyModal";
 import { CommandPalette } from "./components/modals/CommandPalette";
 import { LedgerModal } from "./components/modals/LedgerModal";
 import {
+  buildStatementAppendSync,
   buildStatementLedgerSync,
+  type StatementImportMode,
   type StatementLineItem,
 } from "./domain/statementReconciler";
 
@@ -736,54 +738,67 @@ export function App() {
         onSyncStatementToLedger={async (
           items: StatementLineItem[],
           bank: CardBank,
-          statementMonth: string
+          statementMonth: string,
+          mode: StatementImportMode = "replace"
         ) => {
-          const sync = buildStatementLedgerSync(
-            items,
-            bank,
-            cardRecords,
-            transactions,
-            statementMonth
-          );
-          await store.applyStatementImport({
-            cardRecords: sync.cardRecordsToSave,
-            transactions: sync.transactionsToAdd,
-            deleteCardRecordIds: sync.deleteCardRecordIds,
-            deleteTransactionIds: sync.deleteTransactionIds,
-          });
+          const sync =
+            mode === "append"
+              ? buildStatementAppendSync(items, bank, cardRecords)
+              : buildStatementLedgerSync(
+                  items,
+                  bank,
+                  cardRecords,
+                  transactions,
+                  statementMonth
+                );
+          if (
+            sync.cardRecordsToSave.length > 0 ||
+            sync.deleteCardRecordIds.length > 0 ||
+            sync.deleteTransactionIds.length > 0
+          ) {
+            await store.applyStatementImport({
+              cardRecords: sync.cardRecordsToSave,
+              transactions: sync.transactionsToAdd,
+              deleteCardRecordIds: sync.deleteCardRecordIds,
+              deleteTransactionIds: sync.deleteTransactionIds,
+            });
+          }
           const loggedCount = sync.cardRecordsToSave.length;
           if (loggedCount > 0 || sync.wipedMailCount > 0) {
             const addedRecordIds = sync.cardRecordsToSave.map((r) => r.id);
             const addedTxIds = sync.transactionsToAdd.map((tx) => tx.id);
-            showToast(
-              prefs.lang === "vi"
-                ? sync.wipedMailCount > 0
-                  ? `Đã nhập ${loggedCount} mục sao kê ${bank} & xóa ${sync.wipedMailCount} email cũ`
-                  : `Đã nhập ${loggedCount} mục sao kê ${bank} vào sổ`
-                : sync.wipedMailCount > 0
-                  ? `Applied ${loggedCount} ${bank} statement item(s) & wiped ${sync.wipedMailCount} old mail record(s)`
-                  : `Applied ${loggedCount} ${bank} statement item(s) to ledger`,
-              {
-                actionLabel: prefs.lang === "vi" ? "Hoàn tác" : "Undo",
-                duration: 6500,
-                onAction: () => {
-                  void store
-                    .applyStatementImport({
-                      deleteCardRecordIds: addedRecordIds,
-                      deleteTransactionIds: addedTxIds,
-                      cardRecords: sync.removedCardRecords,
-                      transactions: sync.removedTransactions,
-                    })
-                    .then(() => {
-                      showToast(
-                        prefs.lang === "vi"
-                          ? "Đã hoàn tác nhập sao kê"
-                          : "Statement import reverted"
-                      );
-                    });
-                },
-              }
-            );
+            const toastMsg =
+              mode === "append"
+                ? prefs.lang === "vi"
+                  ? `Đã thêm ${loggedCount} giao dịch ${bank} còn thiếu`
+                  : `Appended ${loggedCount} missing ${bank} item(s) to ledger`
+                : prefs.lang === "vi"
+                  ? sync.wipedMailCount > 0
+                    ? `Đã nhập ${loggedCount} mục sao kê ${bank} & xóa ${sync.wipedMailCount} email cũ`
+                    : `Đã nhập ${loggedCount} mục sao kê ${bank} vào sổ`
+                  : sync.wipedMailCount > 0
+                    ? `Applied ${loggedCount} ${bank} statement item(s) & wiped ${sync.wipedMailCount} old mail record(s)`
+                    : `Applied ${loggedCount} ${bank} statement item(s) to ledger`;
+            showToast(toastMsg, {
+              actionLabel: prefs.lang === "vi" ? "Hoàn tác" : "Undo",
+              duration: 6500,
+              onAction: () => {
+                void store
+                  .applyStatementImport({
+                    deleteCardRecordIds: addedRecordIds,
+                    deleteTransactionIds: addedTxIds,
+                    cardRecords: sync.removedCardRecords,
+                    transactions: sync.removedTransactions,
+                  })
+                  .then(() => {
+                    showToast(
+                      prefs.lang === "vi"
+                        ? "Đã hoàn tác nhập sao kê"
+                        : "Statement import reverted"
+                    );
+                  });
+              },
+            });
           }
           return {
             loggedCount,
@@ -791,6 +806,8 @@ export function App() {
             refundCount: sync.refundCount,
             wipedMailCount: sync.wipedMailCount,
             replacedStatementCount: sync.replacedStatementCount,
+            skippedExistingCount: sync.skippedExistingCount,
+            mode,
           };
         }}
         onMarkKind={async (id, kind) => {

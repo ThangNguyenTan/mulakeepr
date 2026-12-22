@@ -47,7 +47,7 @@ const DATE_TOKEN_RE =
   /\b(\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}[/.-]\d{1,2}[/.-]\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2})\b/g;
 
 const AMT_RE =
-  /(?<![/\dA-Za-z])([+\-\u2212\u2013]\s*(?:\d{1,3}(?:[.,]\d{3})+|\d{3,10})|\d{1,3}(?:[.,]\d{3})+|\d{5,10})(?![/\d])\s*(VND|VNĐ|đ|d|CR|DR)?\b/gi;
+  /(?<![/\dA-Za-z])([+\-\u2212\u2013]\s*(?:\d{1,3}(?:[.,]\d{3})+|\d{3,10})|\d{1,3}(?:[.,]\d{3})+|\d{5,10})(?![/\d])\s*(?:(VND|CR|DR|d)\b|(VNĐ|đ))?/gi;
 
 function isValidDayMonth(day: number, month: number): boolean {
   return month >= 1 && month <= 12 && day >= 1 && day <= 31;
@@ -96,7 +96,7 @@ function pickAmountToken(
   for (let j = matches.length - 1; j >= 0; j--) {
     const m = matches[j];
     const raw = m[1];
-    const suffix = (m[2] || "").toUpperCase();
+    const suffix = (m[2] || m[3] || "").toUpperCase();
     const val = parseVndNumber(raw);
     if (val > 500_000_000) continue;
     const isValidSize =
@@ -343,7 +343,8 @@ export function parseBankStatementText(
 
     const description = lineWithoutDates
       .replace(AMT_RE, " ")
-      .replace(/\b(?:VND|VNĐ|CR|DR)\b/gi, " ")
+      .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, " ")
+      .replace(/(?:\b(?:VND|CR|DR)\b|VNĐ|₫|đ)/gi, " ")
       .replace(/[|•*]+/g, " ")
       .replace(/\s+/g, " ")
       .trim()
@@ -526,6 +527,8 @@ export function statementRecordToTransaction(
       };
 }
 
+export type StatementImportMode = "replace" | "append";
+
 export interface StatementLedgerSyncResult {
   cardRecordsToSave: CardEmailRecord[];
   transactionsToAdd: Transaction[];
@@ -537,6 +540,7 @@ export interface StatementLedgerSyncResult {
   refundCount: number;
   wipedMailCount: number;
   replacedStatementCount: number;
+  skippedExistingCount: number;
 }
 
 export function buildStatementLedgerSync(
@@ -633,5 +637,67 @@ export function buildStatementLedgerSync(
     refundCount,
     wipedMailCount,
     replacedStatementCount,
+    skippedExistingCount: 0,
+  };
+}
+
+export function buildStatementAppendSync(
+  items: StatementLineItem[],
+  source: CardBank,
+  existingRecords: CardEmailRecord[],
+  now: number = Date.now()
+): StatementLedgerSyncResult {
+  const existingCounts = new Map<string, number>();
+  const usedIds = new Set(existingRecords.map((r) => r.id));
+
+  for (const r of existingRecords) {
+    if (r.bank !== source) continue;
+    const isCredit = r.kind === "refund" || r.kind === "cancelled";
+    const key = `${r.dateIso}|${isCredit ? "credit" : "spend"}|${r.amount}`;
+    existingCounts.set(key, (existingCounts.get(key) ?? 0) + 1);
+  }
+
+  const cardRecordsToSave: CardEmailRecord[] = [];
+  const transactionsToAdd: Transaction[] = [];
+  let spendCount = 0;
+  let refundCount = 0;
+  let skippedExistingCount = 0;
+
+  for (const item of items) {
+    const isCredit = item.kind === "refund" || item.kind === "cancelled";
+    const key = `${item.dateIso}|${isCredit ? "credit" : "spend"}|${item.amount}`;
+    const remaining = existingCounts.get(key) ?? 0;
+    if (remaining > 0) {
+      existingCounts.set(key, remaining - 1);
+      skippedExistingCount++;
+      continue;
+    }
+
+    let occ = 0;
+    let rec = statementItemToCardRecord(item, true, occ);
+    while (usedIds.has(rec.id)) {
+      occ++;
+      rec = statementItemToCardRecord(item, true, occ);
+    }
+    usedIds.add(rec.id);
+
+    cardRecordsToSave.push(rec);
+    transactionsToAdd.push(statementRecordToTransaction(rec, now + transactionsToAdd.length));
+    if (isCredit) refundCount++;
+    else spendCount++;
+  }
+
+  return {
+    cardRecordsToSave,
+    transactionsToAdd,
+    deleteCardRecordIds: [],
+    deleteTransactionIds: [],
+    removedCardRecords: [],
+    removedTransactions: [],
+    spendCount,
+    refundCount,
+    wipedMailCount: 0,
+    replacedStatementCount: 0,
+    skippedExistingCount,
   };
 }
