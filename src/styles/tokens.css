@@ -2842,3 +2842,20 @@ select.text-input {
   background: var(--accent-yellow, #f4b000);
   display: inline-block;
 }
+
+/* Semantic gain/refund & expense colors override table/stat base ink */
+.up,
+.asset-amount.up,
+.rec-stat-val.up,
+.sumup-stat-val.up,
+.records-table td.up {
+  color: var(--semantic-up);
+}
+
+.down,
+.asset-amount.down,
+.rec-stat-val.down,
+.sumup-stat-val.down,
+.records-table td.down {
+  color: var(--semantic-down);
+}

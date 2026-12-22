@@ -372,7 +372,10 @@ export function StatementVerifyModal({
                 </div>
                 <div className="sumup-stat">
                   <div className="sumup-stat-label">{t("stmtRefundsLabel")}</div>
-                  <div className="sumup-stat-val up">{money(statementSummary.compensated)}</div>
+                  <div className="sumup-stat-val up">
+                    {statementSummary.compensated > 0 && !hideBalance ? "+" : ""}
+                    {money(statementSummary.compensated)}
+                  </div>
                 </div>
                 <div className="sumup-stat">
                   <div className="sumup-stat-label">{t("stmtNetLabel")}</div>

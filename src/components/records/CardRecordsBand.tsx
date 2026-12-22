@@ -272,7 +272,7 @@ export function CardRecordsBand({
                   <span className="up">{t("compensatedLabel")} ******** ₫</span>
                 ) : summaryAll.compensated > 0 ? (
                   <span className="up">
-                    {t("compensatedLabel")} -{fmtCompact(summaryAll.compensated)} ₫
+                    {t("compensatedLabel")} +{fmtCompact(summaryAll.compensated)} ₫
                   </span>
                 ) : selectedMonth === "all" ? (
                   t("allMonths")
@@ -293,7 +293,7 @@ export function CardRecordsBand({
                 {summaryCake.compensated > 0 ? (
                   <span className="up">
                     {t("compensatedLabel")}{" "}
-                    {hideBalance ? "******** ₫" : `-${fmtCompact(summaryCake.compensated)} ₫`}
+                    {hideBalance ? "******** ₫" : `+${fmtCompact(summaryCake.compensated)} ₫`}
                   </span>
                 ) : (
                   selectedMonth !== "all" && formatCycleRange(cakeWin.startIso, cakeWin.endIso, lang)
@@ -312,7 +312,7 @@ export function CardRecordsBand({
                 {summaryVpb.compensated > 0 ? (
                   <span className="up">
                     {t("compensatedLabel")}{" "}
-                    {hideBalance ? "******** ₫" : `-${fmtCompact(summaryVpb.compensated)} ₫`}
+                    {hideBalance ? "******** ₫" : `+${fmtCompact(summaryVpb.compensated)} ₫`}
                   </span>
                 ) : (
                   selectedMonth !== "all" && formatCycleRange(vpbWin.startIso, vpbWin.endIso, lang)

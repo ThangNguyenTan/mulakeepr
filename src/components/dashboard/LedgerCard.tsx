@@ -51,7 +51,10 @@ export function LedgerCard({
       return false;
     }
     const wName = (walletMap.get(tx.walletId) ?? tx.walletId).toLowerCase();
-    return !q || tx.note.toLowerCase().includes(q) || wName.includes(q);
+    const targetName = tx.targetWalletId
+      ? (walletMap.get(tx.targetWalletId) ?? tx.targetWalletId).toLowerCase()
+      : "";
+    return !q || tx.note.toLowerCase().includes(q) || wName.includes(q) || targetName.includes(q);
   });
 
   const visibleTx = showAll ? filtered : filtered.slice(0, 12);
@@ -135,14 +138,20 @@ export function LedgerCard({
           </div>
         ) : (
           visibleTx.map((tx) => {
-          const isUp = tx.type === "income";
+          const isRefund =
+            tx.walletId === "card_refund" ||
+            tx.note.startsWith("[Refund]") ||
+            tx.note.startsWith("[Cancelled]");
+          const isUp = tx.type === "income" || isRefund;
           const isDown = tx.type === "expense";
           const colorCls = hideBalance ? "" : isUp ? "up" : isDown ? "down" : "";
           const signedVnd = isUp ? tx.vndAmount : -tx.vndAmount;
           const amtText = hideBalance
             ? "******** ₫"
             : `${isUp ? "+" : ""}${fmtVnd(signedVnd, lang)}`;
-          const wName = walletMap.get(tx.walletId) ?? tx.walletId;
+          const displayWalletId =
+            isRefund && tx.targetWalletId ? tx.targetWalletId : tx.walletId;
+          const wName = walletMap.get(displayWalletId) ?? displayWalletId;
 
           const Icon =
             tx.type === "asset_trade"

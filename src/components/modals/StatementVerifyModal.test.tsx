@@ -35,7 +35,7 @@ describe("StatementVerifyModal", () => {
       target: {
         value: [
           "18/12/2026 Highlands Coffee -65,000 VND 47,630,000 VND",
-          "19/12/2026 Cashback Credit 3,500,000 VND 51,130,000 VND",
+          "19/12/2026 Cashback Credit 3,500,000 VND",
         ].join("\n"),
       },
     });
@@ -52,5 +52,8 @@ describe("StatementVerifyModal", () => {
     expect(
       await screen.findByText(/Statement applied: 2 record\(s\) \(1 spend, 1 refund\) · Wiped 5 old mail record\(s\)/i)
     ).toBeInTheDocument();
+    const refundMatches = screen.getAllByText("+3,500,000 ₫");
+    expect(refundMatches.length).toBeGreaterThanOrEqual(1);
+    expect(refundMatches.some((el) => el.classList.contains("up"))).toBe(true);
   });
 });
