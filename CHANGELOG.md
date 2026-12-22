@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- **Append Missing Statement Mode:** Added an `Append Missing` reconciliation mode (`buildStatementAppendSync`) alongside `Replace Statement` in `StatementVerifyModal` with multiset deduplication so missing card transactions can be appended without wiping existing statement records.
+
+### Fixed
+- **Vietnamese `đ` & Timestamp Parsing:** Updated `AMT_RE` and description cleanup to handle Unicode `đ`/`VNĐ` suffixes and strip `HH:MM` timestamps, and categorized Vietnamese grocery/convenience stores (`Bách Hoá Xanh`, etc.) under `Food & Dining`.
+
 ## [1.2.2] - 2026-12-22
 
 ### Fixed
@@ -59,7 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Daily 100k+ VND Tip:** Deterministic daily Vietnam-grounded micro-income and savings tip with streak tracking, saved tips, and custom user tips.
 - **Bilingual `EN | VI` UI:** Instant switching between clean English and natural Vietnamese.
 
-[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/ThangNguyenTan/mulakeepr/compare/v1.1.2...v1.2.0
