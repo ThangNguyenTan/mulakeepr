@@ -2717,8 +2717,20 @@ select.text-input {
   gap: 6px;
 }
 
-.cmd-panel {
-  max-width: 540px;
+.cmd-header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+
+.cmd-title {
+  font-size: 22px;
+}
+
+.cmd-body {
+  padding-top: 8px;
+  gap: 14px;
 }
 
 .cmd-input {
@@ -2728,13 +2740,15 @@ select.text-input {
   border-radius: var(--r-md);
   border: 1px solid var(--hairline-strong, rgba(128, 128, 128, 0.25));
   background: var(--surface-soft, rgba(128, 128, 128, 0.08));
-  color: inherit;
+  color: var(--ink);
   font-size: 14px;
   outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .cmd-input:focus {
   border-color: var(--primary, #0052ff);
+  box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.14);
 }
 
 .cmd-quick-preview {
@@ -2748,7 +2762,13 @@ select.text-input {
   border-radius: var(--r-md);
   border: 1px solid rgba(33, 88, 245, 0.35);
   background: rgba(33, 88, 245, 0.08);
+  color: var(--ink);
   cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.cmd-quick-preview:hover {
+  background: rgba(33, 88, 245, 0.14);
 }
 
 .cmd-quick-title {
@@ -2771,14 +2791,24 @@ select.text-input {
   width: 100%;
   padding: 10px 12px;
   border-radius: var(--r-md);
+  border: none;
+  background: transparent;
+  color: var(--ink);
   font-size: 13px;
   text-align: left;
   cursor: pointer;
   transition: background-color 140ms ease;
 }
 
-.cmd-item:hover {
-  background: rgba(128, 128, 128, 0.1);
+.cmd-item:hover,
+.cmd-item.active {
+  background: var(--surface-hover, rgba(128, 128, 128, 0.12));
+}
+
+.cmd-empty {
+  padding: 16px 12px;
+  font-size: 13px;
+  text-align: center;
 }
 
 .keycap {

@@ -75,4 +75,126 @@ describe("CommandPalette", () => {
     expect(onClose).toHaveBeenCalled();
     expect(onOpenSumUp).toHaveBeenCalled();
   });
+
+  it("renders into document.body portal with sheet modal markup and closes on backdrop click", () => {
+    const onClose = vi.fn();
+
+    render(
+      <I18nProvider lang="en" setLang={vi.fn()}>
+        <CommandPalette
+          open
+          wallets={createDefaultWallets()}
+          theme="dark"
+          hideBalance={false}
+          onClose={onClose}
+          onQuickAdd={vi.fn().mockResolvedValue(undefined)}
+          onOpenNewEntry={vi.fn()}
+          onOpenSumUp={vi.fn()}
+          onOpenScan={vi.fn()}
+          onToggleHideBalance={vi.fn()}
+          onToggleTheme={vi.fn()}
+          onToggleLang={vi.fn()}
+          onExportJson={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    const dialog = screen.getByRole("dialog", { name: /Command Palette/i });
+    expect(dialog.parentElement).toBe(document.body);
+    expect(dialog).toHaveClass("sheet", "cmd-panel");
+    expect(document.body.querySelector(".modal-backdrop")).toBeNull();
+
+    const backdrop = document.body.querySelector(".sheet-backdrop") as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    fireEvent.click(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports ArrowDown + Enter action selection and Escape to close", () => {
+    const onClose = vi.fn();
+    const onOpenSumUp = vi.fn();
+
+    render(
+      <I18nProvider lang="en" setLang={vi.fn()}>
+        <CommandPalette
+          open
+          wallets={createDefaultWallets()}
+          theme="dark"
+          hideBalance={false}
+          onClose={onClose}
+          onQuickAdd={vi.fn().mockResolvedValue(undefined)}
+          onOpenNewEntry={vi.fn()}
+          onOpenSumUp={onOpenSumUp}
+          onOpenScan={vi.fn()}
+          onToggleHideBalance={vi.fn()}
+          onToggleTheme={vi.fn()}
+          onToggleLang={vi.fn()}
+          onExportJson={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    const input = screen.getByPlaceholderText(/65k coffee acb/i);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.submit(input.closest("form") as HTMLFormElement);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenSumUp).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("restores document.body.style.overflow when closed or unmounted", () => {
+    document.body.style.overflow = "auto";
+    const { rerender, unmount } = render(
+      <I18nProvider lang="en" setLang={vi.fn()}>
+        <CommandPalette
+          open
+          wallets={createDefaultWallets()}
+          theme="dark"
+          hideBalance={false}
+          onClose={vi.fn()}
+          onQuickAdd={vi.fn().mockResolvedValue(undefined)}
+          onOpenNewEntry={vi.fn()}
+          onOpenSumUp={vi.fn()}
+          onOpenScan={vi.fn()}
+          onToggleHideBalance={vi.fn()}
+          onToggleTheme={vi.fn()}
+          onToggleLang={vi.fn()}
+          onExportJson={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    expect(document.body.style.overflow).toBe("hidden");
+
+    rerender(
+      <I18nProvider lang="en" setLang={vi.fn()}>
+        <CommandPalette
+          open={false}
+          wallets={createDefaultWallets()}
+          theme="dark"
+          hideBalance={false}
+          onClose={vi.fn()}
+          onQuickAdd={vi.fn().mockResolvedValue(undefined)}
+          onOpenNewEntry={vi.fn()}
+          onOpenSumUp={vi.fn()}
+          onOpenScan={vi.fn()}
+          onToggleHideBalance={vi.fn()}
+          onToggleTheme={vi.fn()}
+          onToggleLang={vi.fn()}
+          onExportJson={vi.fn()}
+          onOpenSettings={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    expect(document.body.style.overflow).toBe("auto");
+    unmount();
+    expect(document.body.style.overflow).toBe("auto");
+  });
 });

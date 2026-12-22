@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { fmtVnd } from "../../domain/format";
 import { parseQuickEntry, type QuickEntryParsed } from "../../domain/quickEntry";
 import type { Wallet } from "../../domain/types";
@@ -52,16 +53,27 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const { lang, t } = useI18n();
   const [query, setQuery] = useState("");
+  const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) {
       setQuery("");
+      setActiveIdx(0);
       return;
     }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const timer = setTimeout(() => inputRef.current?.focus(), 20);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [open]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query]);
 
   const parsed = useMemo(() => parseQuickEntry(query, wallets), [query, wallets]);
   const walletNameMap = useMemo(
@@ -183,31 +195,44 @@ export function CommandPalette({
       return;
     }
     if (filteredActions.length > 0) {
-      filteredActions[0].run();
+      const target = filteredActions[activeIdx] ?? filteredActions[0];
+      target.run();
     }
   };
 
-  return (
-    <div
-      className="modal-backdrop open"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("cmdTitle")}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="modal-panel cmd-panel">
-        <div className="modal-head">
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Command size={16} strokeWidth={1.8} />
-            <h2 className="modal-title" style={{ fontSize: 16 }}>
-              {t("cmdTitle")}
-            </h2>
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (parsed || filteredActions.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIdx((i) => (i + 1) % filteredActions.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx((i) => (i - 1 + filteredActions.length) % filteredActions.length);
+    }
+  };
+
+  return createPortal(
+    <>
+      <div className="sheet-backdrop" onClick={onClose} />
+      <div
+        className="sheet cmd-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("cmdTitle")}
+      >
+        <div className="sheet-header cmd-header">
+          <div className="cmd-header-title">
+            <Command size={18} strokeWidth={1.8} />
+            <h2 className="sheet-title cmd-title">{t("cmdTitle")}</h2>
           </div>
           <button
             type="button"
-            className="modal-close"
+            className="icon-btn-light"
             onClick={onClose}
             aria-label={t("closeBtn")}
           >
@@ -215,64 +240,75 @@ export function CommandPalette({
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)}>
-          <input
-            ref={inputRef}
-            className="cmd-input"
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("cmdPlaceholder")}
-            aria-label={t("cmdPlaceholder")}
-          />
-        </form>
+        <div className="sheet-body cmd-body">
+          <form onSubmit={(e) => void handleSubmit(e)}>
+            <input
+              ref={inputRef}
+              className="cmd-input"
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleInputKeyDown}
+              placeholder={t("cmdPlaceholder")}
+              aria-label={t("cmdPlaceholder")}
+            />
+          </form>
 
-        {parsed && (
-          <button
-            type="button"
-            className="cmd-quick-preview"
-            onClick={() => {
-              void onQuickAdd(parsed).then(onClose);
-            }}
-          >
-            <div>
-              <div className="cmd-quick-title">
-                {t("cmdQuickLog")}: {parsed.note}
+          {parsed && (
+            <button
+              type="button"
+              className="cmd-quick-preview"
+              onClick={() => {
+                void onQuickAdd(parsed).then(onClose);
+              }}
+            >
+              <div>
+                <div className="cmd-quick-title">
+                  {t("cmdQuickLog")}: {parsed.note}
+                </div>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  {parsed.type} · {walletNameMap.get(parsed.walletId) ?? parsed.walletId}
+                  {parsed.category ? ` · ${parsed.category}` : ""}
+                </div>
               </div>
-              <div className="muted" style={{ fontSize: 12 }}>
-                {parsed.type} · {walletNameMap.get(parsed.walletId) ?? parsed.walletId}
-                {parsed.category ? ` · ${parsed.category}` : ""}
-              </div>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span className="mono" style={{ fontWeight: 600 }}>
-                {fmtVnd(parsed.amountVnd, lang)}
-              </span>
-              <span className="keycap">↵</span>
-            </div>
-          </button>
-        )}
-
-        <div className="cmd-list" role="list">
-          {filteredActions.map((a) => {
-            const Icon = a.icon;
-            return (
-              <button
-                key={a.id}
-                type="button"
-                className="cmd-item"
-                onClick={a.run}
-              >
-                <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <Icon size={15} strokeWidth={1.7} />
-                  <span>{a.label}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span className="mono" style={{ fontWeight: 600 }}>
+                  {fmtVnd(parsed.amountVnd, lang)}
                 </span>
-                {a.shortcut && <span className="keycap">{a.shortcut}</span>}
-              </button>
-            );
-          })}
+                <span className="keycap">↵</span>
+              </div>
+            </button>
+          )}
+
+          <div className="cmd-list" role="list">
+            {filteredActions.length === 0 ? (
+              <div className="cmd-empty muted">
+                {lang === "vi" ? "Không tìm thấy thao tác phù hợp" : "No matching commands"}
+              </div>
+            ) : (
+              filteredActions.map((a, idx) => {
+                const Icon = a.icon;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={`cmd-item${!parsed && idx === activeIdx ? " active" : ""}`}
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    onClick={a.run}
+                  >
+                    <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <Icon size={15} strokeWidth={1.7} />
+                      <span>{a.label}</span>
+                    </span>
+                    {a.shortcut && <span className="keycap">{a.shortcut}</span>}
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>,
+    document.body
   );
 }
