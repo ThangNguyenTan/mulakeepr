@@ -17,9 +17,9 @@ export const vi: Record<TranslationKeys, string> = {
   safePace: "Hạn mức mỗi ngày",
   rateWord: "tỷ lệ",
   leftWord: "ngày",
-  spentTooltip: "Không tính chuyển khoản, nạp tiết kiệm và mua vàng so với ngân sách tháng.",
+  spentTooltip: "Thực chi (chi tiêu trừ hoàn tiền) từ ngày 20 tháng trước đến hết ngày 19 tháng này.",
   savedTooltip: "Tiền nạp mục tiêu tiết kiệm cộng tích lũy Vàng chợ đen & USD.",
-  paceTooltip: "Ngân sách còn lại chia cho số ngày còn lại trong tháng.",
+  paceTooltip: "Ngân sách còn lại chia cho số ngày còn lại đến ngày 19.",
   streetGoldName: "Vàng chợ đen",
   goldSourceNote: "Thị trường tự do · Tự nhập",
   buyLabel: "Mua vào",
@@ -260,4 +260,5 @@ export const vi: Record<TranslationKeys, string> = {
   stmtModeAppendHint: "Giữ nguyên sao kê hiện có và chỉ thêm các giao dịch còn thiếu (tự động lọc trùng).",
   stmtAppendTextBtn: "Thêm các mục thiếu",
   stmtAppendedBadge: "Đã thêm mục thiếu",
+  thisCycleBtn: "Kỳ chi tiêu",
 };

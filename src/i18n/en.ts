@@ -15,9 +15,9 @@ export const en = {
   safePace: "Safe daily pace",
   rateWord: "rate",
   leftWord: "left",
-  spentTooltip: "Excludes transfers, savings deposits, and gold trades against your monthly budget.",
+  spentTooltip: "Net spending (expenses minus merchant refunds) from the 20th of last month to the 19th of this month.",
   savedTooltip: "Savings goal deposits plus Street Gold & USD accumulation against your monthly target.",
-  paceTooltip: "Remaining monthly budget divided by days left in the month.",
+  paceTooltip: "Remaining budget divided by days left until the 19th.",
   streetGoldName: "Street Gold",
   goldSourceNote: "Free Market · Pinned Quote",
   buyLabel: "Buy",
@@ -258,6 +258,7 @@ export const en = {
   stmtModeAppendHint: "Keeps existing statement records and adds only missing transactions (auto-deduped).",
   stmtAppendTextBtn: "Append Missing Rows",
   stmtAppendedBadge: "Missing rows appended",
+  thisCycleBtn: "Cycle",
 } as const;
 
 export type TranslationKeys = keyof typeof en;

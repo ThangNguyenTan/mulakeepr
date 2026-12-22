@@ -14,9 +14,11 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   getEffectiveTransactionCategory,
+  getSpendingPeriodWindow,
   isRefundTransaction,
 } from "../../domain/finance";
 import { fmtVnd } from "../../domain/format";
+import { formatCycleRange } from "../../domain/statementCycle";
 import type {
   ExpenseCategory,
   Transaction,
@@ -246,6 +248,11 @@ export function LedgerModal({
     return { inflow, outflow, net: inflow - outflow };
   }, [filtered]);
 
+  const currentCycle = useMemo(
+    () => getSpendingPeriodWindow(new Date().toISOString().slice(0, 7)),
+    []
+  );
+
   if (!open) return null;
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
@@ -304,6 +311,9 @@ export function LedgerModal({
     setDateTo("");
   };
 
+  const isCurrentCycleActive =
+    dateFrom === currentCycle.startIso && dateTo === currentCycle.endIso;
+
   const money = (v: number, prefix = "") =>
     hideBalance ? "******** ₫" : `${prefix}${fmtVnd(v, lang)}`;
 
@@ -353,6 +363,21 @@ export function LedgerModal({
                   {p.label}
                 </button>
               ))}
+              <button
+                type="button"
+                className={`filter-pill ${isCurrentCycleActive ? "active" : ""}`}
+                onClick={() => {
+                  if (isCurrentCycleActive) {
+                    setDateFrom("");
+                    setDateTo("");
+                  } else {
+                    setDateFrom(currentCycle.startIso);
+                    setDateTo(currentCycle.endIso);
+                  }
+                }}
+              >
+                {t("thisCycleBtn")} ({formatCycleRange(currentCycle.startIso, currentCycle.endIso, lang)})
+              </button>
             </div>
           </div>
 

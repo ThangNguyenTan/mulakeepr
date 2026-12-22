@@ -1,6 +1,7 @@
 import { CheckSquare, Info } from "lucide-react";
 import type { MonthlyStats, NetWorthSummary } from "../../domain/finance";
 import { fmtCompact, fmtVnd } from "../../domain/format";
+import { formatCycleRange } from "../../domain/statementCycle";
 import { useI18n } from "../../i18n/I18nContext";
 
 interface NetWorthHeroProps {
@@ -133,11 +134,12 @@ export function NetWorthHero({
             {hideBalance ? "******** ₫" : fmtVnd(stats.spentMonth, lang)}
           </div>
           <div className="kpi-delta dark-muted">
-            {!hasBudget
-              ? t("noBudgetSet")
-              : hideBalance
-                ? "*** / ***"
-                : `${Math.round(spentPct)}% / ${fmtCompact(monthlyBudget)}`}
+            {(() => {
+              const cycleStr = formatCycleRange(stats.periodStartIso, stats.periodEndIso, lang);
+              if (!hasBudget) return `${t("noBudgetSet")} · ${cycleStr}`;
+              if (hideBalance) return `*** / *** · ${cycleStr}`;
+              return `${Math.round(spentPct)}% / ${fmtCompact(monthlyBudget)} · ${cycleStr}`;
+            })()}
           </div>
           <div className="bullet-track">
             <div className="bullet-fill" style={{ width: `${spentPct.toFixed(1)}%` }} />

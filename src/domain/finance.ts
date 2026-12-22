@@ -8,7 +8,34 @@ import type {
 import { fmtVnd } from "./format";
 
 const CARD_BILL_PAYMENT_RE =
-  /thanh\s*to[aá]n\s*(?:d[uư]\s*n[oợ]|th[eẻ]|sao\s*k[eê])|tr[aả]\s*n[oợ]\s*th[eẻ]|payment\s*thank\s*you|auto\s*debit|bill\s*payment|card\s*payment|n[oộ]p\s*ti[eề]n\s*tr[aả]\s*n[oợ]|chuy[eể]n\s*ti[eề]n\s*thanh\s*to[aá]n\s*th[eẻ]/i;
+  /thanh\s*to[aá]n\s*(?:d[uư]\s*n[oợ]|sao\s*k[eê])|tr[aả]\s*n[oợ]\s*th[eẻ]|payment\s*thank\s*you|auto\s*debit|bill\s*payment|n[oộ]p\s*ti[eề]n\s*tr[aả]\s*n[oợ]|chuy[eể]n\s*ti[eề]n\s*thanh\s*to[aá]n\s*th[eẻ]/i;
+
+export function getSpendingPeriodWindow(monthPrefix: string): {
+  startIso: string;
+  endIso: string;
+} {
+  const m = monthPrefix.match(/^(\d{4})-(\d{2})/);
+  const now = new Date();
+  const year = m ? Number(m[1]) : now.getUTCFullYear();
+  const month = m ? Number(m[2]) : now.getUTCMonth() + 1;
+
+  const startDate = new Date(Date.UTC(year, month - 2, 20));
+  const startYear = startDate.getUTCFullYear();
+  const startMonth = String(startDate.getUTCMonth() + 1).padStart(2, "0");
+
+  return {
+    startIso: `${startYear}-${startMonth}-20`,
+    endIso: `${year}-${String(month).padStart(2, "0")}-19`,
+  };
+}
+
+export function isDateInSpendingPeriod(
+  dateIso: string,
+  monthPrefix: string
+): boolean {
+  const { startIso, endIso } = getSpendingPeriodWindow(monthPrefix);
+  return dateIso >= startIso && dateIso <= endIso;
+}
 
 export function isRefundTransaction(tx: Transaction): boolean {
   return (
@@ -157,6 +184,8 @@ export interface MonthlyStats {
   savingsRatePct: number;
   safeDailyPace: number;
   daysLeft: number;
+  periodStartIso: string;
+  periodEndIso: string;
 }
 
 export function computeMonthlyStats(
@@ -164,14 +193,15 @@ export function computeMonthlyStats(
   monthPrefix: string, // YYYY-MM
   monthlyBudget: number,
   todayDayOfMonth: number,
-  daysInMonth = 31
+  _daysInMonth = 31
 ): MonthlyStats {
+  const { startIso, endIso } = getSpendingPeriodWindow(monthPrefix);
   let spentMonth = 0;
   let savedMonth = 0;
   let incomeMonth = 0;
 
   for (const tx of transactions) {
-    if (!tx.date.startsWith(monthPrefix)) continue;
+    if (tx.date < startIso || tx.date > endIso) continue;
     if (tx.type === "expense") spentMonth += tx.vndAmount;
     else if (isSpendingRefundTransaction(tx)) spentMonth -= tx.vndAmount;
     else if (tx.type === "savings_deposit" || tx.type === "asset_trade") {
@@ -182,13 +212,13 @@ export function computeMonthlyStats(
   }
   spentMonth = Math.max(0, spentMonth);
 
-  const daysLeft = Math.max(1, daysInMonth - todayDayOfMonth + 1);
+  const daysLeft = Math.max(1, 19 - todayDayOfMonth + 1);
   // No budget set should never fabricate a spending allowance.
   const safeDailyPace =
     monthlyBudget > 0
       ? Math.max(0, Math.round((monthlyBudget - spentMonth) / daysLeft))
       : 0;
-  // Savings rate = share of this month's income not spent. Clamped to 0..100
+  // Savings rate = share of this cycle's income not spent. Clamped to 0..100
   // so deposits funded from existing savings cannot produce absurd rates.
   const rawSavingsRate =
     incomeMonth > 0 ? Math.round(((incomeMonth - spentMonth) / incomeMonth) * 1000) / 10 : 0;
@@ -201,6 +231,8 @@ export function computeMonthlyStats(
     savingsRatePct,
     safeDailyPace,
     daysLeft,
+    periodStartIso: startIso,
+    periodEndIso: endIso,
   };
 }
 
@@ -211,7 +243,7 @@ export function computeCategoryBreakdown(
   const map = new Map<ExpenseCategory, number>();
 
   for (const tx of transactions) {
-    if (!tx.date.startsWith(monthPrefix)) continue;
+    if (!isDateInSpendingPeriod(tx.date, monthPrefix)) continue;
     if (tx.type === "expense") {
       const cat = tx.category ?? "Other";
       map.set(cat, (map.get(cat) ?? 0) + tx.vndAmount);

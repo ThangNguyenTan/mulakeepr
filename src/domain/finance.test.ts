@@ -5,6 +5,7 @@ import {
   computeMonthlyStats,
   computeNetWorth,
   computeWalletBalance,
+  getSpendingPeriodWindow,
   summarizeDay,
 } from "./finance";
 import type { Transaction, Wallet } from "./types";
@@ -114,8 +115,10 @@ describe("finance domain engine", () => {
     const stats = computeMonthlyStats(sampleTxns, "2026-12", 15_000_000, 13, 31);
     expect(stats.spentMonth).toBe(500_000);
     expect(stats.savedMonth).toBe(11_875_000);
-    expect(stats.daysLeft).toBe(19);
-    expect(stats.safeDailyPace).toBe(763_158);
+    expect(stats.daysLeft).toBe(7);
+    expect(stats.safeDailyPace).toBe(2_071_429);
+    expect(stats.periodStartIso).toBe("2026-11-20");
+    expect(stats.periodEndIso).toBe("2026-12-19");
   });
 
   it("never fabricates a safe daily pace when no monthly budget is set", () => {
@@ -257,7 +260,7 @@ describe("finance domain engine", () => {
         walletId: "card_refund",
         targetWalletId: "cake",
         note: "[Refund] Thanh toan du no the tin dung",
-        date: "2026-12-20",
+        date: "2026-12-19",
         createdAt: 5,
       },
       {
@@ -277,7 +280,7 @@ describe("finance domain engine", () => {
       { category: "Shopping", amount: 500_000, pct: 100 },
     ]);
 
-    const stats = computeMonthlyStats(txns, "2026-12", 15_000_000, 20, 31);
+    const stats = computeMonthlyStats(txns, "2026-12", 15_000_000, 19, 31);
     expect(stats.spentMonth).toBe(500_000);
     expect(stats.savingsRatePct).toBe(95);
 
@@ -291,15 +294,80 @@ describe("finance domain engine", () => {
           walletId: "card_refund",
           targetWalletId: "cake",
           note: "[Refund] SHOPEE VIỆT NAM",
-          date: "2026-12-21",
+          date: "2026-12-18",
           createdAt: 7,
         },
       ],
       "2026-12",
       15_000_000,
-      21,
+      19,
       31
     );
     expect(overRefunded.spentMonth).toBe(0);
+  });
+
+  it("uses 20th of previous month through 19th of current month for spending period boundaries", () => {
+    expect(getSpendingPeriodWindow("2026-12")).toEqual({
+      startIso: "2026-11-20",
+      endIso: "2026-12-19",
+    });
+    expect(getSpendingPeriodWindow("2026-01")).toEqual({
+      startIso: "2025-12-20",
+      endIso: "2026-01-19",
+    });
+
+    const boundaryTxns: Transaction[] = [
+      {
+        id: "before",
+        type: "expense",
+        amount: 100_000,
+        vndAmount: 100_000,
+        walletId: "cake",
+        category: "Shopping",
+        note: "Too early",
+        date: "2026-11-19",
+        createdAt: 1,
+      },
+      {
+        id: "start",
+        type: "expense",
+        amount: 200_000,
+        vndAmount: 200_000,
+        walletId: "cake",
+        category: "Shopping",
+        note: "Cycle start",
+        date: "2026-11-20",
+        createdAt: 2,
+      },
+      {
+        id: "end",
+        type: "expense",
+        amount: 300_000,
+        vndAmount: 300_000,
+        walletId: "cake",
+        category: "Food & Dining",
+        note: "Cycle end",
+        date: "2026-12-19",
+        createdAt: 3,
+      },
+      {
+        id: "after",
+        type: "expense",
+        amount: 400_000,
+        vndAmount: 400_000,
+        walletId: "cake",
+        category: "Transport",
+        note: "Next cycle",
+        date: "2026-12-20",
+        createdAt: 4,
+      },
+    ];
+
+    const stats = computeMonthlyStats(boundaryTxns, "2026-12", 10_000_000, 19, 31);
+    expect(stats.spentMonth).toBe(500_000);
+    expect(computeCategoryBreakdown(boundaryTxns, "2026-12")).toEqual([
+      { category: "Food & Dining", amount: 300_000, pct: 60 },
+      { category: "Shopping", amount: 200_000, pct: 40 },
+    ]);
   });
 });
