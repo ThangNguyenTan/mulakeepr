@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-22
+
+### Fixed
+- **TopNav Ctrl+K Trigger Pill:** Switched `.icon-btn-dark.cmd-trigger-btn` from grid to horizontal inline-flex alignment with pill padding on desktop and compact icon-only sizing below `640px` so the `Ctrl+K` button aligns evenly with neighboring nav buttons.
+
 ## [1.3.3] - 2026-12-22
 
 ### Fixed
