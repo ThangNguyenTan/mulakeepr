@@ -201,4 +201,105 @@ describe("finance domain engine", () => {
     expect(pace.perWeek).toBeGreaterThan(450_000);
     expect(pace.perWeek).toBeLessThan(500_000);
   });
+
+  it("offsets spending and category breakdown with merchant refunds while ignoring card bill repayments", () => {
+    const txns: Transaction[] = [
+      {
+        id: "e1",
+        type: "expense",
+        amount: 2_000_000,
+        vndAmount: 2_000_000,
+        walletId: "cake",
+        category: "Shopping",
+        note: "SHOPEE VIỆT NAM",
+        date: "2026-12-18",
+        createdAt: 1,
+      },
+      {
+        id: "r1",
+        type: "transfer",
+        amount: 1_500_000,
+        vndAmount: 1_500_000,
+        walletId: "card_refund",
+        targetWalletId: "cake",
+        note: "[Refund] SHOPEE VIỆT NAM",
+        date: "2026-12-18",
+        createdAt: 2,
+      },
+      {
+        id: "e2",
+        type: "expense",
+        amount: 500_000,
+        vndAmount: 500_000,
+        walletId: "cake",
+        category: "Food & Dining",
+        note: "BÁCH HOÁ XANH",
+        date: "2026-12-19",
+        createdAt: 3,
+      },
+      {
+        id: "r2",
+        type: "transfer",
+        amount: 500_000,
+        vndAmount: 500_000,
+        walletId: "card_refund",
+        targetWalletId: "cake",
+        category: "Food & Dining",
+        note: "[Cancelled] BÁCH HOÁ XANH",
+        date: "2026-12-19",
+        createdAt: 4,
+      },
+      {
+        id: "bill-pay-refund-style",
+        type: "transfer",
+        amount: 3_000_000,
+        vndAmount: 3_000_000,
+        walletId: "card_refund",
+        targetWalletId: "cake",
+        note: "[Refund] Thanh toan du no the tin dung",
+        date: "2026-12-20",
+        createdAt: 5,
+      },
+      {
+        id: "inc",
+        type: "income",
+        amount: 10_000_000,
+        vndAmount: 10_000_000,
+        walletId: "acb",
+        note: "Salary",
+        date: "2026-12-05",
+        createdAt: 6,
+      },
+    ];
+
+    const breakdown = computeCategoryBreakdown(txns, "2026-12");
+    expect(breakdown).toEqual([
+      { category: "Shopping", amount: 500_000, pct: 100 },
+    ]);
+
+    const stats = computeMonthlyStats(txns, "2026-12", 15_000_000, 20, 31);
+    expect(stats.spentMonth).toBe(500_000);
+    expect(stats.savingsRatePct).toBe(95);
+
+    const overRefunded = computeMonthlyStats(
+      [
+        {
+          id: "r-big",
+          type: "transfer",
+          amount: 1_000_000,
+          vndAmount: 1_000_000,
+          walletId: "card_refund",
+          targetWalletId: "cake",
+          note: "[Refund] SHOPEE VIỆT NAM",
+          date: "2026-12-21",
+          createdAt: 7,
+        },
+      ],
+      "2026-12",
+      15_000_000,
+      21,
+      31
+    );
+    expect(overRefunded.spentMonth).toBe(0);
+  });
 });

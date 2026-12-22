@@ -12,6 +12,10 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  getEffectiveTransactionCategory,
+  isRefundTransaction,
+} from "../../domain/finance";
 import { fmtVnd } from "../../domain/format";
 import type {
   ExpenseCategory,
@@ -21,13 +25,7 @@ import type {
 } from "../../domain/types";
 import { useI18n } from "../../i18n/I18nContext";
 
-export function isRefundTransaction(tx: Transaction): boolean {
-  return (
-    tx.walletId === "card_refund" ||
-    tx.note.startsWith("[Refund]") ||
-    tx.note.startsWith("[Cancelled]")
-  );
-}
+export { isRefundTransaction };
 
 export interface LedgerModalProps {
   open: boolean;
@@ -167,7 +165,7 @@ export function LedgerModal({
       ) {
         return false;
       }
-      if (categoryFilter !== "all" && tx.category !== categoryFilter) {
+      if (categoryFilter !== "all" && getEffectiveTransactionCategory(tx) !== categoryFilter) {
         return false;
       }
       if (dateFrom && tx.date < dateFrom) return false;
@@ -178,7 +176,7 @@ export function LedgerModal({
         const targetName = tx.targetWalletId
           ? (walletMap.get(tx.targetWalletId) ?? tx.targetWalletId).toLowerCase()
           : "";
-        const catName = (tx.category ?? "").toLowerCase();
+        const catName = (getEffectiveTransactionCategory(tx) ?? "").toLowerCase();
         const matches =
           tx.note.toLowerCase().includes(q) ||
           wName.includes(q) ||
@@ -208,8 +206,10 @@ export function LedgerModal({
           cmp = getTypeLabel(a).localeCompare(getTypeLabel(b));
           break;
         case "category": {
-          const catA = a.category ? CAT_LABELS[a.category][lang] : "";
-          const catB = b.category ? CAT_LABELS[b.category][lang] : "";
+          const effA = getEffectiveTransactionCategory(a);
+          const effB = getEffectiveTransactionCategory(b);
+          const catA = effA ? CAT_LABELS[effA][lang] : "";
+          const catB = effB ? CAT_LABELS[effB][lang] : "";
           cmp = catA.localeCompare(catB);
           break;
         }
@@ -552,7 +552,10 @@ export function LedgerModal({
                           </span>
                         </td>
                         <td className="muted">
-                          {tx.category ? CAT_LABELS[tx.category][lang] : "—"}
+                          {(() => {
+                            const effCat = getEffectiveTransactionCategory(tx);
+                            return effCat ? CAT_LABELS[effCat][lang] : "—";
+                          })()}
                         </td>
                         <td>
                           <span className="card-badge">{wName}</span>

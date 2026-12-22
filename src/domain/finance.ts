@@ -1,3 +1,4 @@
+import { guessExpenseCategory } from "./bankEmailParser";
 import type {
   ExpenseCategory,
   MarketRates,
@@ -5,6 +6,33 @@ import type {
   Wallet,
 } from "./types";
 import { fmtVnd } from "./format";
+
+const CARD_BILL_PAYMENT_RE =
+  /thanh\s*to[aá]n\s*(?:d[uư]\s*n[oợ]|th[eẻ]|sao\s*k[eê])|tr[aả]\s*n[oợ]\s*th[eẻ]|payment\s*thank\s*you|auto\s*debit|bill\s*payment|card\s*payment|n[oộ]p\s*ti[eề]n\s*tr[aả]\s*n[oợ]|chuy[eể]n\s*ti[eề]n\s*thanh\s*to[aá]n\s*th[eẻ]/i;
+
+export function isRefundTransaction(tx: Transaction): boolean {
+  return (
+    tx.walletId === "card_refund" ||
+    tx.note.startsWith("[Refund]") ||
+    tx.note.startsWith("[Cancelled]")
+  );
+}
+
+export function isSpendingRefundTransaction(tx: Transaction): boolean {
+  return isRefundTransaction(tx) && !CARD_BILL_PAYMENT_RE.test(tx.note);
+}
+
+export function getEffectiveTransactionCategory(
+  tx: Transaction
+): ExpenseCategory | undefined {
+  if (tx.category) return tx.category;
+  if (tx.type === "expense") return "Other";
+  if (isSpendingRefundTransaction(tx)) {
+    const cleanNote = tx.note.replace(/^\[(?:Refund|Cancelled)\]\s*/i, "");
+    return guessExpenseCategory(cleanNote);
+  }
+  return undefined;
+}
 
 export function computeWalletBalance(
   wallet: Wallet,
@@ -145,12 +173,14 @@ export function computeMonthlyStats(
   for (const tx of transactions) {
     if (!tx.date.startsWith(monthPrefix)) continue;
     if (tx.type === "expense") spentMonth += tx.vndAmount;
+    else if (isSpendingRefundTransaction(tx)) spentMonth -= tx.vndAmount;
     else if (tx.type === "savings_deposit" || tx.type === "asset_trade") {
       savedMonth += tx.vndAmount;
     } else if (tx.type === "income") {
       incomeMonth += tx.vndAmount;
     }
   }
+  spentMonth = Math.max(0, spentMonth);
 
   const daysLeft = Math.max(1, daysInMonth - todayDayOfMonth + 1);
   // No budget set should never fabricate a spending allowance.
@@ -179,16 +209,22 @@ export function computeCategoryBreakdown(
   monthPrefix: string
 ): Array<{ category: ExpenseCategory; amount: number; pct: number }> {
   const map = new Map<ExpenseCategory, number>();
-  let total = 0;
 
   for (const tx of transactions) {
-    if (tx.type !== "expense" || !tx.date.startsWith(monthPrefix)) continue;
-    const cat = tx.category ?? "Other";
-    map.set(cat, (map.get(cat) ?? 0) + tx.vndAmount);
-    total += tx.vndAmount;
+    if (!tx.date.startsWith(monthPrefix)) continue;
+    if (tx.type === "expense") {
+      const cat = tx.category ?? "Other";
+      map.set(cat, (map.get(cat) ?? 0) + tx.vndAmount);
+    } else if (isSpendingRefundTransaction(tx)) {
+      const cat = getEffectiveTransactionCategory(tx) ?? "Other";
+      map.set(cat, (map.get(cat) ?? 0) - tx.vndAmount);
+    }
   }
 
-  const sorted = Array.from(map.entries())
+  const netEntries = Array.from(map.entries()).filter(([, amount]) => amount > 0);
+  const total = netEntries.reduce((sum, [, amount]) => sum + amount, 0);
+
+  const sorted = netEntries
     .map(([category, amount]) => ({
       category,
       amount,

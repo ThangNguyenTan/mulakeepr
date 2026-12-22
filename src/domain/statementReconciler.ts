@@ -510,6 +510,7 @@ export function statementRecordToTransaction(
         vndAmount: rec.amount,
         walletId: "card_refund",
         targetWalletId: cardWalletId,
+        category: rec.category,
         note: `[${rec.kind === "cancelled" ? "Cancelled" : "Refund"}] ${rec.merchant}`,
         date: rec.dateIso,
         createdAt: now,
