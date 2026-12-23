@@ -7,6 +7,8 @@ import {
   computeNetWorth,
   computeNetWorthSeries,
   computeWalletBalance,
+  getDefaultEntryDateForCycle,
+  getDefaultSpendingPeriodMonth,
   getSpendingPeriodWindow,
   summarizeDay,
 } from "./finance";
@@ -421,5 +423,35 @@ describe("finance domain engine", () => {
       saved: 0,
     });
     expect(cfDerived[4].income).toBe(0);
+  });
+
+  it("supports traveling between settlement (quyet toan) cycles", () => {
+    expect(getDefaultSpendingPeriodMonth("2026-12-19")).toBe("2026-12");
+    expect(getDefaultSpendingPeriodMonth("2026-12-20")).toBe("2027-01");
+    expect(getDefaultSpendingPeriodMonth("2026-12-23")).toBe("2027-01");
+
+    expect(getDefaultEntryDateForCycle("2027-01", "2026-12-23")).toBe("2026-12-23");
+    expect(getDefaultEntryDateForCycle("2027-02", "2026-12-23")).toBe("2027-01-20");
+    expect(getDefaultEntryDateForCycle("2026-12", "2026-12-23")).toBe("2026-11-20");
+
+    // Active cycle (2026-12-20 -> 2027-01-19) from 2026-12-23 has 28 days left
+    const active = computeMonthlyStats([], "2027-01", 28_000_000, 23, 31, "2026-12-23");
+    expect(active.daysLeft).toBe(28);
+    expect(active.safeDailyPace).toBe(1_000_000);
+
+    // Closed past cycle (2026-11-20 -> 2026-12-19) from 2026-12-23 has 0 days left
+    const closed = computeMonthlyStats([], "2026-12", 15_000_000, 23, 31, "2026-12-23");
+    expect(closed.daysLeft).toBe(0);
+    expect(closed.safeDailyPace).toBe(0);
+
+    // Upcoming new cycle (2027-01-20 -> 2027-02-19) has all 31 days left
+    const upcoming = computeMonthlyStats([], "2027-02", 31_000_000, 23, 31, "2026-12-23");
+    expect(upcoming.daysLeft).toBe(31);
+    expect(upcoming.safeDailyPace).toBe(1_000_000);
+
+    const anchored = computeMonthlyCashflowSeries([], "2026-12-23", undefined, "2027-02");
+    expect(anchored).toHaveLength(6);
+    expect(anchored[5].monthPrefix).toBe("2027-02");
+    expect(anchored[0].monthPrefix).toBe("2026-09");
   });
 });

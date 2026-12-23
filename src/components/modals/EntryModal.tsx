@@ -17,6 +17,7 @@ interface EntryModalProps {
   wallets: Wallet[];
   streetBuyChi: number;
   usdRate: number;
+  defaultDate?: string;
   initialTransaction?: Transaction | null;
   onClose: () => void;
   onSubmitEntry: (payload: {
@@ -44,6 +45,7 @@ export function EntryModal({
   initialType,
   initialMode,
   wallets,
+  defaultDate,
   initialTransaction = null,
   onClose,
   onSubmitEntry,
@@ -56,7 +58,7 @@ export function EntryModal({
   const [note, setNote] = useState("");
   const [walletId, setWalletId] = useState("acb");
   const [category, setCategory] = useState<ExpenseCategory>("Food & Dining");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => defaultDate ?? new Date().toISOString().slice(0, 10));
 
   const [ocrScanning, setOcrScanning] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
@@ -84,7 +86,7 @@ export function EntryModal({
         (wallets.some((w) => w.id === "acb") ? "acb" : wallets[0]?.id ?? "acb")
     );
     setCategory(tx?.category ?? "Food & Dining");
-    setDate(tx?.date ?? new Date().toISOString().slice(0, 10));
+    setDate(tx?.date ?? defaultDate ?? new Date().toISOString().slice(0, 10));
     if (!tx && initialMode === "manual") {
       setTimeout(() => amountRef.current?.focus(), 100);
     }
@@ -154,7 +156,7 @@ export function EntryModal({
               : undefined,
       category: entryType === "expense" ? category : undefined,
       note: note.trim(),
-      date: date || new Date().toISOString().slice(0, 10),
+      date: date || defaultDate || new Date().toISOString().slice(0, 10),
     });
     setAmountStr("");
     setNote("");

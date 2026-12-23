@@ -564,7 +564,72 @@ textarea:focus-visible {
   gap: 10px;
 }
 
-/* ---------- 3 KPI Tiles ---------- */
+/* ---------- Settlement Cycle Panel & 3 KPI Tiles ---------- */
+
+.cycle-panel {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+}
+
+.cycle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cycle-bar-left,
+.cycle-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cycle-bar-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cycle-bar-range {
+  font-size: 12px;
+}
+
+.cycle-status-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.cycle-status-badge.is-active {
+  background: var(--semantic-up-bg);
+  color: var(--semantic-up);
+}
+
+.cycle-status-badge.is-upcoming {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.cycle-status-badge.is-closed {
+  background: var(--surface-strong);
+  color: var(--muted);
+}
+
+.cycle-panel .kpi-stack {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 
 .kpi-stack {
   display: grid;
@@ -2559,6 +2624,13 @@ select.text-input {
 }
 
 @media (max-width: 640px) {
+  .cycle-bar {
+    padding: 14px 18px;
+  }
+  .cycle-bar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
   .top-nav {
     flex-wrap: wrap;
     padding: 10px 0;

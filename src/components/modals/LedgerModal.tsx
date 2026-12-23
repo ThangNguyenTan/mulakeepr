@@ -37,6 +37,7 @@ export interface LedgerModalProps {
   initialTypeFilter?: "all" | TransactionType | "refund";
   initialQuery?: string;
   initialWalletFilter?: string | null;
+  activeCycleMonth?: string;
   onClose: () => void;
   onDeleteTransaction: (id: string) => void;
   onEditTransaction: (tx: Transaction) => void;
@@ -75,6 +76,7 @@ export function LedgerModal({
   initialTypeFilter = "all",
   initialQuery = "",
   initialWalletFilter = null,
+  activeCycleMonth,
   onClose,
   onDeleteTransaction,
   onEditTransaction,
@@ -249,8 +251,8 @@ export function LedgerModal({
   }, [filtered]);
 
   const currentCycle = useMemo(
-    () => getSpendingPeriodWindow(new Date().toISOString().slice(0, 7)),
-    []
+    () => getSpendingPeriodWindow(activeCycleMonth ?? new Date().toISOString().slice(0, 7)),
+    [activeCycleMonth]
   );
 
   if (!open) return null;

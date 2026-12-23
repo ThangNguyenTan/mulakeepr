@@ -11,6 +11,7 @@ interface CashflowChartProps {
   monthlyBudget: number;
   transactions?: Transaction[];
   todayIso?: string;
+  anchorMonth?: string;
   hideBalance?: boolean;
   onHoverTooltip: (evt: React.MouseEvent, html: string) => void;
   onLeaveTooltip: () => void;
@@ -23,6 +24,7 @@ export function CashflowChart({
   monthlyBudget,
   transactions = [],
   todayIso,
+  anchorMonth,
   hideBalance = false,
   onHoverTooltip,
   onLeaveTooltip,
@@ -31,11 +33,16 @@ export function CashflowChart({
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const effTodayIso = todayIso ?? new Date().toISOString().slice(0, 10);
-  const data = computeMonthlyCashflowSeries(transactions, effTodayIso, {
-    income: currentIncome,
-    spent: currentSpent,
-    saved: currentSaved,
-  });
+  const data = computeMonthlyCashflowSeries(
+    transactions,
+    effTodayIso,
+    {
+      income: currentIncome,
+      spent: currentSpent,
+      saved: currentSaved,
+    },
+    anchorMonth
+  );
   const hasAnyData = data.some((d) => d.income > 0 || d.spent > 0 || d.saved > 0);
 
   const w = 540;

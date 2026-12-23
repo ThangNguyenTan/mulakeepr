@@ -5,6 +5,7 @@ import { useI18n } from "../../i18n/I18nContext";
 interface SpendingCardProps {
   categories: Array<{ category: ExpenseCategory; amount: number; pct: number }>;
   hideBalance?: boolean;
+  cycleLabel?: string;
   onLogEntry?: () => void;
 }
 
@@ -17,7 +18,7 @@ const CAT_LABELS: Record<ExpenseCategory, { en: string; vi: string }> = {
   Other: { en: "Other", vi: "Khác" },
 };
 
-export function SpendingCard({ categories, hideBalance = false, onLogEntry }: SpendingCardProps) {
+export function SpendingCard({ categories, hideBalance = false, cycleLabel, onLogEntry }: SpendingCardProps) {
   const { lang, t } = useI18n();
   const max = Math.max(1, ...categories.map((c) => c.amount));
 
@@ -28,14 +29,14 @@ export function SpendingCard({ categories, hideBalance = false, onLogEntry }: Sp
           {t("spendingBreakdown")}
         </h2>
         <span className="mono muted" style={{ fontSize: 13 }}>
-          {t("top5Other")}
+          {cycleLabel ? `${cycleLabel} · ${t("top5Other")}` : t("top5Other")}
         </span>
       </div>
 
       {categories.length === 0 ? (
         <div className="empty-state">
           <div className="muted" style={{ fontSize: 13.5 }}>
-            {lang === "vi" ? "Chưa có chi tiêu tháng này." : "No expenses recorded this month."}
+            {t("cycleEmptySpending")}
           </div>
           {onLogEntry && (
             <button type="button" className="btn btn-sm btn-secondary-light" onClick={onLogEntry}>

@@ -1,8 +1,19 @@
-import { CheckSquare, Info } from "lucide-react";
+import {
+  Calendar,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  RotateCcw,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import type { MonthlyStats, NetWorthSummary } from "../../domain/finance";
 import { fmtCompact, fmtVnd } from "../../domain/format";
-import { formatCycleRange } from "../../domain/statementCycle";
+import {
+  formatCycleRange,
+  formatStatementMonthLabel,
+  shiftStatementMonth,
+} from "../../domain/statementCycle";
 import { useI18n } from "../../i18n/I18nContext";
 
 interface NetWorthHeroProps {
@@ -16,6 +27,10 @@ interface NetWorthHeroProps {
   monthlyBudget: number;
   monthlySavingsTarget: number;
   todayIso?: string;
+  activeCycleMonth?: string;
+  currentCycleMonth?: string;
+  onChangeCycleMonth?: (month: string) => void;
+  onResetToCurrentCycle?: () => void;
   onLogEntry: () => void;
   onTransferSavings: () => void;
   onSumUpToday: () => void;
@@ -32,6 +47,10 @@ export function NetWorthHero({
   monthlyBudget,
   monthlySavingsTarget,
   todayIso,
+  activeCycleMonth,
+  currentCycleMonth,
+  onChangeCycleMonth,
+  onResetToCurrentCycle,
   onLogEntry,
   onTransferSavings,
   onSumUpToday,
@@ -88,12 +107,33 @@ export function NetWorthHero({
     Number.isFinite(startMs) && Number.isFinite(todayMs)
       ? Math.max(0, Math.min(totalCycleDays, Math.round((todayMs - startMs) / 86_400_000) + 1))
       : 0;
-  const cycleElapsedPct = Math.round((elapsedDays / totalCycleDays) * 100);
+  const cycleStatus: "closed" | "active" | "upcoming" =
+    activeCycleMonth && currentCycleMonth
+      ? activeCycleMonth < currentCycleMonth
+        ? "closed"
+        : activeCycleMonth > currentCycleMonth
+          ? "upcoming"
+          : "active"
+      : "active";
+  const cycleElapsedPct =
+    cycleStatus === "closed"
+      ? 100
+      : cycleStatus === "upcoming"
+        ? 0
+        : Math.round((elapsedDays / totalCycleDays) * 100);
 
   const baseDailyAllowance = hasBudget ? monthlyBudget / totalCycleDays : 0;
-  const pacePct = hasBudget
-    ? Math.min(100, Math.round((stats.safeDailyPace / Math.max(1, baseDailyAllowance)) * 100))
-    : 0;
+  const isClosedCycle = cycleStatus === "closed" || stats.daysLeft === 0;
+  const pacePct =
+    hasBudget && !isClosedCycle
+      ? Math.min(100, Math.round((stats.safeDailyPace / Math.max(1, baseDailyAllowance)) * 100))
+      : 0;
+  const cycleStatusLabel =
+    cycleStatus === "closed"
+      ? t("cycleStatusClosed")
+      : cycleStatus === "upcoming"
+        ? t("cycleStatusUpcoming")
+        : t("cycleStatusActive");
 
   const cycleStr = formatCycleRange(stats.periodStartIso, stats.periodEndIso, lang);
 
@@ -166,7 +206,66 @@ export function NetWorthHero({
         </div>
       </div>
 
-      <div className="kpi-stack">
+      <div className="cycle-panel">
+        {activeCycleMonth && onChangeCycleMonth && (
+          <div className="cycle-bar" role="region" aria-label={t("cycleLabel")}>
+            <div className="cycle-bar-left">
+              <Calendar size={15} strokeWidth={1.7} className="muted" aria-hidden="true" />
+              <span className="cycle-bar-title">{t("cycleLabel")}</span>
+              <span className={`cycle-status-badge is-${cycleStatus}`}>
+                {cycleStatusLabel}
+              </span>
+              <span className="mono muted cycle-bar-range">{cycleStr}</span>
+            </div>
+
+            <div className="cycle-bar-right">
+              <div className="month-stepper" role="group" aria-label={t("cycleLabel")}>
+                <button
+                  type="button"
+                  className="month-step-btn"
+                  aria-label="Previous settlement cycle"
+                  onClick={() => onChangeCycleMonth(shiftStatementMonth(activeCycleMonth, -1))}
+                >
+                  <ChevronLeft size={15} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+                <span className="month-step-label">
+                  {formatStatementMonthLabel(activeCycleMonth, lang)}
+                </span>
+                <button
+                  type="button"
+                  className="month-step-btn"
+                  aria-label="Next settlement cycle"
+                  onClick={() => onChangeCycleMonth(shiftStatementMonth(activeCycleMonth, 1))}
+                >
+                  <ChevronRight size={15} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              </div>
+
+              {currentCycleMonth && activeCycleMonth !== currentCycleMonth && onResetToCurrentCycle && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-light"
+                  onClick={onResetToCurrentCycle}
+                >
+                  <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{t("cycleBackToCurrent")}</span>
+                </button>
+              )}
+
+              {cycleStatus !== "closed" && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary-light"
+                  onClick={() => onChangeCycleMonth(shiftStatementMonth(activeCycleMonth, 1))}
+                >
+                  + {t("cycleStartNew")}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="kpi-stack">
         <div className="kpi-tile">
           <div className="kpi-head">
             <span className="kpi-title">{t("spentMonth")}</span>
@@ -268,11 +367,21 @@ export function NetWorthHero({
             </button>
           </div>
           <div className="kpi-num">
-            {hideBalance ? "******** ₫" : hasBudget ? fmtVnd(stats.safeDailyPace, lang) : "-"}
+            {hideBalance
+              ? "******** ₫"
+              : hasBudget && !isClosedCycle
+                ? fmtVnd(stats.safeDailyPace, lang)
+                : "-"}
           </div>
           <div className="kpi-delta dark-muted">
-            <span>{hasBudget ? `${stats.daysLeft}d ${t("leftWord")}` : t("noBudgetSet")}</span>
-            {hasBudget && (
+            <span>
+              {!hasBudget
+                ? t("noBudgetSet")
+                : isClosedCycle
+                  ? t("cycleClosedWord")
+                  : `${stats.daysLeft}d ${t("leftWord")}`}
+            </span>
+            {hasBudget && !isClosedCycle && (
               <span className="kpi-meta-secondary">
                 {hideBalance
                   ? "*** /d"
@@ -287,6 +396,7 @@ export function NetWorthHero({
             />
           </div>
         </div>
+      </div>
       </div>
     </section>
   );

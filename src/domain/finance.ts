@@ -1,4 +1,5 @@
 import { guessExpenseCategory } from "./bankEmailParser";
+import { shiftStatementMonth } from "./statementCycle";
 import type {
   ExpenseCategory,
   MarketRates,
@@ -27,6 +28,20 @@ export function getSpendingPeriodWindow(monthPrefix: string): {
     startIso: `${startYear}-${startMonth}-20`,
     endIso: `${year}-${String(month).padStart(2, "0")}-19`,
   };
+}
+
+export function getDefaultSpendingPeriodMonth(todayIso: string): string {
+  const m = todayIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return todayIso.slice(0, 7);
+  const monthStr = `${m[1]}-${m[2]}`;
+  const day = Number(m[3]);
+  return day >= 20 ? shiftStatementMonth(monthStr, 1) : monthStr;
+}
+
+export function getDefaultEntryDateForCycle(cycleMonth: string, todayIso: string): string {
+  const { startIso, endIso } = getSpendingPeriodWindow(cycleMonth);
+  if (todayIso >= startIso && todayIso <= endIso) return todayIso;
+  return startIso;
 }
 
 export function isDateInSpendingPeriod(
@@ -193,7 +208,8 @@ export function computeMonthlyStats(
   monthPrefix: string, // YYYY-MM
   monthlyBudget: number,
   todayDayOfMonth: number,
-  _daysInMonth = 31
+  _daysInMonth = 31,
+  todayIso?: string
 ): MonthlyStats {
   const { startIso, endIso } = getSpendingPeriodWindow(monthPrefix);
   let spentMonth = 0;
@@ -212,10 +228,28 @@ export function computeMonthlyStats(
   }
   spentMonth = Math.max(0, spentMonth);
 
-  const daysLeft = Math.max(1, 19 - todayDayOfMonth + 1);
-  // No budget set should never fabricate a spending allowance.
+  let daysLeft: number;
+  if (todayIso) {
+    const startMs = Date.parse(`${startIso}T00:00:00Z`);
+    const endMs = Date.parse(`${endIso}T00:00:00Z`);
+    const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+    const totalCycleDays =
+      Number.isFinite(startMs) && Number.isFinite(endMs)
+        ? Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1)
+        : 30;
+    if (todayIso < startIso) {
+      daysLeft = totalCycleDays;
+    } else if (todayIso > endIso) {
+      daysLeft = 0;
+    } else {
+      daysLeft = Math.max(1, Math.round((endMs - todayMs) / 86_400_000) + 1);
+    }
+  } else {
+    daysLeft = Math.max(1, 19 - todayDayOfMonth + 1);
+  }
+  // No budget set or closed past cycle should never fabricate a spending allowance.
   const safeDailyPace =
-    monthlyBudget > 0
+    monthlyBudget > 0 && daysLeft > 0
       ? Math.max(0, Math.round((monthlyBudget - spentMonth) / daysLeft))
       : 0;
   // Savings rate = share of this cycle's income not spent. Clamped to 0..100
@@ -488,7 +522,8 @@ export function computeNetWorthSeries(
 export function computeMonthlyCashflowSeries(
   transactions: Transaction[],
   todayIso: string,
-  currentCycleOverride?: { income: number; spent: number; saved: number }
+  currentCycleOverride?: { income: number; spent: number; saved: number },
+  anchorMonthPrefix?: string
 ): Array<{
   monthPrefix: string;
   monthEn: string;
@@ -498,8 +533,9 @@ export function computeMonthlyCashflowSeries(
   saved: number;
 }> {
   const today = parseIsoUtc(todayIso);
-  const year = today.getUTCFullYear();
-  const month = today.getUTCMonth() + 1;
+  const anchorMatch = anchorMonthPrefix?.match(/^(\d{4})-(\d{2})$/);
+  const year = anchorMatch ? Number(anchorMatch[1]) : today.getUTCFullYear();
+  const month = anchorMatch ? Number(anchorMatch[2]) : today.getUTCMonth() + 1;
   const result = [];
 
   for (let i = 5; i >= 0; i--) {

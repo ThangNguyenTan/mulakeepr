@@ -124,4 +124,5 @@ export interface UserPreferences {
   tipStreak: number;
   savedTipIds: string[];
   lastBackupAt: number | null;
+  activeCycleMonth: string;
 }

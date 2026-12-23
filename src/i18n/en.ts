@@ -269,6 +269,18 @@ export const en = {
   noAssetMixYet: "Add wallet balances to see your asset mix.",
   chartNoHistoryNote: "Based on recorded transactions. Log more entries to build history.",
   swapDirectionLabel: "Swap input order",
+  cycleLabel: "Settlement cycle",
+  cycleStatusActive: "Active",
+  cycleStatusClosed: "Closed",
+  cycleStatusUpcoming: "New cycle",
+  cycleBackToCurrent: "Current cycle",
+  cycleStartNew: "Next cycle",
+  cycleLedgerScope: "Cycle",
+  cycleAllTimeScope: "All time",
+  cycleEmptyLedger: "No entries in this settlement cycle yet.",
+  cycleEmptySpending: "No expenses in this settlement cycle yet.",
+  cycleSwitchedToast: "Switched to settlement cycle",
+  cycleClosedWord: "Cycle closed",
 } as const;
 
 export type TranslationKeys = keyof typeof en;

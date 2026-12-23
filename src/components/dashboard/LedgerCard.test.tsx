@@ -128,4 +128,29 @@ describe("LedgerCard", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: /All Transactions/i })).not.toBeInTheDocument();
   });
+
+  it("scopes ledger rows to the active settlement cycle and allows switching to All time", () => {
+    const onLogEntry = vi.fn();
+    render(
+      <I18nProvider lang="en" setLang={vi.fn()}>
+        <LedgerCard
+          transactions={transactions}
+          wallets={wallets}
+          searchInputRef={createRef<HTMLInputElement>()}
+          cycleMonth="2027-02"
+          onLogEntry={onLogEntry}
+          onDeleteTransaction={vi.fn()}
+          onEditTransaction={vi.fn()}
+        />
+      </I18nProvider>
+    );
+
+    expect(screen.getByText(/No entries in this settlement cycle yet/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /\+ Log Entry/i }));
+    expect(onLogEntry).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Cycle$/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^All time$/i })[0]);
+    expect(screen.getByText("Highlands Coffee")).toBeInTheDocument();
+  });
 });

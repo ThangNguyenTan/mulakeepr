@@ -18,6 +18,7 @@ import { useI18n } from "../../i18n/I18nContext";
 interface CardRecordsBandProps {
   records: CardEmailRecord[];
   todayIso: string;
+  activeCycleMonth?: string;
   hideBalance?: boolean;
   onImportEmlFiles: (files: FileList) => Promise<void>;
   onSyncGmail: (statementMonth: string | "all") => Promise<void>;
@@ -48,6 +49,7 @@ const NEXT_KIND: Record<CardRecordKind, CardRecordKind> = {
 export function CardRecordsBand({
   records,
   todayIso,
+  activeCycleMonth,
   hideBalance = false,
   onImportEmlFiles,
   onSyncGmail,
@@ -59,7 +61,15 @@ export function CardRecordsBand({
 }: CardRecordsBandProps) {
   const { lang, t } = useI18n();
   const defaultMonth = getDefaultStatementMonth(todayIso);
-  const [selectedMonth, setSelectedMonth] = useState<string | "all">(defaultMonth);
+  const [selectedMonth, setSelectedMonth] = useState<string | "all">(
+    activeCycleMonth ?? defaultMonth
+  );
+
+  useEffect(() => {
+    if (activeCycleMonth) {
+      setSelectedMonth(activeCycleMonth);
+    }
+  }, [activeCycleMonth]);
   const [bankFilter, setBankFilter] = useState<"all" | "Cake" | "VPBank">("all");
   const [page, setPage] = useState(1);
   const [showAllRows, setShowAllRows] = useState(false);

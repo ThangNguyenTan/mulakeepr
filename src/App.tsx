@@ -9,9 +9,16 @@ import {
   computeCategoryBreakdown,
   computeMonthlyStats,
   computeNetWorth,
+  getDefaultEntryDateForCycle,
+  getDefaultSpendingPeriodMonth,
+  getSpendingPeriodWindow,
 } from "./domain/finance";
 import type { QuickEntryParsed } from "./domain/quickEntry";
-import type { CardBank } from "./domain/statementCycle";
+import {
+  formatCycleRange,
+  formatStatementMonthLabel,
+  type CardBank,
+} from "./domain/statementCycle";
 import type {
   CardEmailRecord,
   ExpenseCategory,
@@ -165,7 +172,12 @@ export function App() {
 
   const today = new Date();
   const todayIso = today.toISOString().slice(0, 10);
-  const monthPrefix = todayIso.slice(0, 7);
+  const currentCycleMonth = getDefaultSpendingPeriodMonth(todayIso);
+  const activeCycleMonth = /^\d{4}-\d{2}$/.test(prefs.activeCycleMonth)
+    ? prefs.activeCycleMonth
+    : currentCycleMonth;
+  const activeEntryDate = getDefaultEntryDateForCycle(activeCycleMonth, todayIso);
+  const activeCycleLabel = formatStatementMonthLabel(activeCycleMonth, prefs.lang);
 
   const nw = useMemo(
     () => computeNetWorth(wallets, transactions, rates, prefs.usdMode),
@@ -176,17 +188,33 @@ export function App() {
     () =>
       computeMonthlyStats(
         transactions,
-        monthPrefix,
+        activeCycleMonth,
         prefs.monthlyBudget,
         today.getDate(),
-        new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+        new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate(),
+        todayIso
       ),
-    [transactions, monthPrefix, prefs.monthlyBudget]
+    [transactions, activeCycleMonth, prefs.monthlyBudget, todayIso]
   );
 
   const categories = useMemo(
-    () => computeCategoryBreakdown(transactions, monthPrefix),
-    [transactions, monthPrefix]
+    () => computeCategoryBreakdown(transactions, activeCycleMonth),
+    [transactions, activeCycleMonth]
+  );
+
+  const handleChangeCycleMonth = useCallback(
+    (nextMonth: string) => {
+      void store.setPref("activeCycleMonth", nextMonth === currentCycleMonth ? "" : nextMonth);
+      const win = getSpendingPeriodWindow(nextMonth);
+      const label = formatStatementMonthLabel(nextMonth, prefs.lang);
+      const range = formatCycleRange(win.startIso, win.endIso, prefs.lang);
+      showToast(
+        prefs.lang === "vi"
+          ? `Đã chuyển sang kỳ quyết toán ${label} (${range})`
+          : `Switched to settlement cycle ${label} (${range})`
+      );
+    },
+    [store, currentCycleMonth, prefs.lang, showToast]
   );
 
   const activeUsdRate = prefs.usdMode === "MARKET" ? rates.usdMarket : rates.usdStreet;
@@ -207,7 +235,7 @@ export function App() {
   const handleQuickAdd = async (parsed: QuickEntryParsed) => {
     await handleAddEntry({
       ...parsed,
-      date: todayIso,
+      date: activeEntryDate,
     });
   };
 
@@ -215,7 +243,7 @@ export function App() {
     const clone: Transaction = {
       ...tx,
       id: `tx-${Date.now()}`,
-      date: todayIso,
+      date: activeEntryDate,
       createdAt: Date.now(),
     };
     await store.addTransaction(clone);
@@ -344,7 +372,7 @@ export function App() {
     verdictEn: string;
     verdictVi: string;
   }) => {
-    const { transactions: txns, summary } = buildSumUpPayload(p, todayIso);
+    const { transactions: txns, summary } = buildSumUpPayload(p, activeEntryDate);
     await store.applySumUp(txns, summary);
     showToast(prefs.lang === "vi" ? "Đã cập nhật tổng kết hôm nay" : "Daily summary saved");
   };
@@ -407,6 +435,10 @@ export function App() {
             monthlyBudget={prefs.monthlyBudget}
             monthlySavingsTarget={prefs.monthlySavingsTarget}
             todayIso={todayIso}
+            activeCycleMonth={activeCycleMonth}
+            currentCycleMonth={currentCycleMonth}
+            onChangeCycleMonth={handleChangeCycleMonth}
+            onResetToCurrentCycle={() => handleChangeCycleMonth(currentCycleMonth)}
             onLogEntry={() => setEntryModal({ open: true, type: "expense", mode: "manual" })}
             onTransferSavings={() =>
               setEntryModal({ open: true, type: "savings_deposit", mode: "manual" })
@@ -470,6 +502,7 @@ export function App() {
               monthlyBudget={prefs.monthlyBudget}
               transactions={transactions}
               todayIso={todayIso}
+              anchorMonth={activeCycleMonth}
               hideBalance={prefs.hideBalance}
               onHoverTooltip={handleHoverTooltip}
               onLeaveTooltip={handleLeaveTooltip}
@@ -481,6 +514,7 @@ export function App() {
               <SpendingCard
                 categories={categories}
                 hideBalance={prefs.hideBalance}
+                cycleLabel={activeCycleLabel}
                 onLogEntry={() => setEntryModal({ open: true, type: "expense", mode: "manual" })}
               />
               <LedgerCard
@@ -489,6 +523,8 @@ export function App() {
                 searchInputRef={searchRef}
                 hideBalance={prefs.hideBalance}
                 walletFilter={walletFilter}
+                cycleMonth={activeCycleMonth}
+                onLogEntry={() => setEntryModal({ open: true, type: "expense", mode: "manual" })}
                 onClearWalletFilter={() => setWalletFilter(null)}
                 onOpenAllModal={({ filter, query }) =>
                   setLedgerModal({ open: true, filter, query })
@@ -557,6 +593,7 @@ export function App() {
       <CardRecordsBand
         records={cardRecords}
         todayIso={todayIso}
+        activeCycleMonth={activeCycleMonth}
         hideBalance={prefs.hideBalance}
         onImportEmlFiles={handleImportEmlFiles}
         onSyncGmail={handleSyncGmail}
@@ -631,6 +668,7 @@ export function App() {
         wallets={wallets}
         streetBuyChi={rates.streetBuyChi}
         usdRate={activeUsdRate}
+        defaultDate={activeEntryDate}
         initialTransaction={entryModal.editingTx ?? null}
         onClose={() => setEntryModal((s) => ({ ...s, open: false }))}
         onSubmitEntry={entryModal.editingTx ? handleUpdateEntry : handleAddEntry}
@@ -644,6 +682,7 @@ export function App() {
         initialTypeFilter={ledgerModal.filter}
         initialQuery={ledgerModal.query}
         initialWalletFilter={walletFilter}
+        activeCycleMonth={activeCycleMonth}
         onClose={() => setLedgerModal((s) => ({ ...s, open: false }))}
         onDeleteTransaction={(id) => void handleDeleteTransaction(id)}
         onEditTransaction={(tx) =>

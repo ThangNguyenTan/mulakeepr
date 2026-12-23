@@ -69,6 +69,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   tipStreak: 0,
   savedTipIds: [],
   lastBackupAt: null,
+  activeCycleMonth: "",
 };
 
 export async function getPreferences(): Promise<UserPreferences> {

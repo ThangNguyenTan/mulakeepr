@@ -9,8 +9,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isDateInSpendingPeriod } from "../../domain/finance";
 import { fmtVnd } from "../../domain/format";
+import { formatStatementMonthLabel } from "../../domain/statementCycle";
 import type { Transaction, TransactionType, Wallet } from "../../domain/types";
 import { useI18n } from "../../i18n/I18nContext";
 import { isRefundTransaction, LedgerModal } from "../modals/LedgerModal";
@@ -21,6 +23,8 @@ interface LedgerCardProps {
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   hideBalance?: boolean;
   walletFilter?: string | null;
+  cycleMonth?: string;
+  onLogEntry?: () => void;
   onClearWalletFilter?: () => void;
   onOpenAllModal?: (initial: { filter: "all" | TransactionType; query: string }) => void;
   onDeleteTransaction: (id: string) => void;
@@ -34,6 +38,8 @@ export function LedgerCard({
   searchInputRef,
   hideBalance = false,
   walletFilter = null,
+  cycleMonth,
+  onLogEntry,
   onClearWalletFilter,
   onOpenAllModal,
   onDeleteTransaction,
@@ -43,7 +49,14 @@ export function LedgerCard({
   const { lang, t } = useI18n();
   const [filter, setFilter] = useState<"all" | TransactionType>("all");
   const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<"cycle" | "all">(cycleMonth ? "cycle" : "all");
   const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (cycleMonth) {
+      setScope("cycle");
+    }
+  }, [cycleMonth]);
 
   const handleOpenAll = () => {
     if (onOpenAllModal) {
@@ -57,6 +70,9 @@ export function LedgerCard({
   const q = query.trim().toLowerCase();
 
   const filtered = transactions.filter((tx) => {
+    if (cycleMonth && scope === "cycle" && !isDateInSpendingPeriod(tx.date, cycleMonth)) {
+      return false;
+    }
     if (filter !== "all" && tx.type !== filter) return false;
     if (walletFilter && tx.walletId !== walletFilter && tx.targetWalletId !== walletFilter) {
       return false;
@@ -85,7 +101,25 @@ export function LedgerCard({
         <h2 id="ledgerHeading" className="section-heading">
           {t("recentLedger")}
         </h2>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {cycleMonth && (
+            <div className="segmented-light" role="group" aria-label={t("cycleLabel")}>
+              <button
+                type="button"
+                className={scope === "cycle" ? "active" : ""}
+                onClick={() => setScope("cycle")}
+              >
+                {t("cycleLedgerScope")}
+              </button>
+              <button
+                type="button"
+                className={scope === "all" ? "active" : ""}
+                onClick={() => setScope("all")}
+              >
+                {t("cycleAllTimeScope")}
+              </button>
+            </div>
+          )}
           <span className="mono muted" style={{ fontSize: 13 }}>
             {filtered.length} {lang === "vi" ? "mục" : "entries"}
           </span>
@@ -143,21 +177,43 @@ export function LedgerCard({
         {visibleTx.length === 0 ? (
           <div className="empty-state">
             <div className="muted" style={{ fontSize: 13 }}>
-              {t("ledgerEmpty")}
+              {cycleMonth && scope === "cycle" && !hasFilters
+                ? `${t("cycleEmptyLedger")} (${formatStatementMonthLabel(cycleMonth, lang)})`
+                : t("ledgerEmpty")}
             </div>
-            {hasFilters && (
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-light"
-                onClick={() => {
-                  setFilter("all");
-                  setQuery("");
-                  onClearWalletFilter?.();
-                }}
-              >
-                {t("clearFilters")}
-              </button>
-            )}
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+              {cycleMonth && scope === "cycle" && !hasFilters && onLogEntry && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-secondary-light"
+                  onClick={onLogEntry}
+                >
+                  {t("logEntryCta")}
+                </button>
+              )}
+              {cycleMonth && scope === "cycle" && !hasFilters && transactions.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-light"
+                  onClick={() => setScope("all")}
+                >
+                  {t("cycleAllTimeScope")}
+                </button>
+              )}
+              {hasFilters && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-light"
+                  onClick={() => {
+                    setFilter("all");
+                    setQuery("");
+                    onClearWalletFilter?.();
+                  }}
+                >
+                  {t("clearFilters")}
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           visibleTx.map((tx) => {
