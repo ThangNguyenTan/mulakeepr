@@ -95,57 +95,61 @@ export function NetWorthHero({
     ? Math.min(100, Math.round((stats.safeDailyPace / Math.max(1, baseDailyAllowance)) * 100))
     : 0;
 
+  const cycleStr = formatCycleRange(stats.periodStartIso, stats.periodEndIso, lang);
+
   return (
     <section className="hero-top">
-      <div>
-        <div className="networth-header">
-          <span className="hero-label">{t("currentMoney")}</span>
-          <div className="segmented-dark" role="group" aria-label="Net worth unit">
-            {(["VND", "USD", "CHI"] as const).map((unit) => (
-              <button
-                key={unit}
-                type="button"
-                className={nwUnit === unit ? "active" : ""}
-                onClick={() => onChangeNwUnit(unit)}
-              >
-                {unit === "CHI" ? t("unitChi") : unit}
-              </button>
-            ))}
+      <div className="hero-overview">
+        <div className="hero-overview-main">
+          <div className="networth-header">
+            <span className="hero-label">{t("currentMoney")}</span>
+            <div className="segmented-dark" role="group" aria-label="Net worth unit">
+              {(["VND", "USD", "CHI"] as const).map((unit) => (
+                <button
+                  key={unit}
+                  type="button"
+                  className={nwUnit === unit ? "active" : ""}
+                  onClick={() => onChangeNwUnit(unit)}
+                >
+                  {unit === "CHI" ? t("unitChi") : unit}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <h1 className="networth-value">{renderNetWorth()}</h1>
+          <h1 className="networth-value">{renderNetWorth()}</h1>
 
-        <div className="networth-breakdown">
-          <span>
-            {t("liquidLabel")} <strong>{hideBalance ? "***" : fmtCompact(nw.liquidVnd)}</strong>
-          </span>
-          <span>·</span>
-          <span>
-            {t("savingsLabel")} <strong>{hideBalance ? "***" : fmtCompact(nw.savingsVnd)}</strong>
-          </span>
-          <span>·</span>
-          <span>
-            {t("goldLabel")}{" "}
-            <strong>
-              {hideBalance
-                ? "***"
-                : `${nw.streetGoldChi.toLocaleString("en-US", {
-                    maximumFractionDigits: 3,
-                  })} ${lang === "vi" ? "chỉ" : "chi"}`}
-            </strong>
-          </span>
-          <span>·</span>
-          <span>
-            {t("usdLabel")}{" "}
-            <strong>
-              {hideBalance
-                ? "***"
-                : `$${nw.usdHeld.toLocaleString("en-US", {
-                    maximumFractionDigits: 2,
-                  })}`}
-            </strong>
-          </span>
+          <div className="networth-breakdown">
+            <span>
+              {t("liquidLabel")} <strong>{hideBalance ? "***" : fmtCompact(nw.liquidVnd)}</strong>
+            </span>
+            <span>·</span>
+            <span>
+              {t("savingsLabel")} <strong>{hideBalance ? "***" : fmtCompact(nw.savingsVnd)}</strong>
+            </span>
+            <span>·</span>
+            <span>
+              {t("goldLabel")}{" "}
+              <strong>
+                {hideBalance
+                  ? "***"
+                  : `${nw.streetGoldChi.toLocaleString("en-US", {
+                      maximumFractionDigits: 3,
+                    })} ${lang === "vi" ? "chỉ" : "chi"}`}
+              </strong>
+            </span>
+            <span>·</span>
+            <span>
+              {t("usdLabel")}{" "}
+              <strong>
+                {hideBalance
+                  ? "***"
+                  : `$${nw.usdHeld.toLocaleString("en-US", {
+                      maximumFractionDigits: 2,
+                    })}`}
+              </strong>
+            </span>
+          </div>
         </div>
 
         <div className="hero-ctas">
@@ -181,12 +185,14 @@ export function NetWorthHero({
             {hideBalance ? "******** ₫" : fmtVnd(stats.spentMonth, lang)}
           </div>
           <div className="kpi-delta dark-muted">
-            {(() => {
-              const cycleStr = formatCycleRange(stats.periodStartIso, stats.periodEndIso, lang);
-              if (!hasBudget) return `${t("noBudgetSet")} · ${cycleStr}`;
-              if (hideBalance) return `*** / *** · ${cycleStr}`;
-              return `${Math.round(spentPct)}% / ${fmtCompact(monthlyBudget)} · ${cycleStr}`;
-            })()}
+            <span>
+              {!hasBudget
+                ? t("noBudgetSet")
+                : hideBalance
+                  ? "*** / ***"
+                  : `${Math.round(spentPct)}% / ${fmtCompact(monthlyBudget)}`}
+            </span>
+            <span className="kpi-meta-secondary">{cycleStr}</span>
           </div>
           <div className="bullet-track">
             <div className="bullet-fill" style={{ width: `${spentPct.toFixed(1)}%` }} />
@@ -217,12 +223,30 @@ export function NetWorthHero({
           <div className="kpi-num">
             {hideBalance ? "******** ₫" : fmtVnd(stats.savedMonth, lang)}
           </div>
-          <div className="kpi-delta up">
-            {hideBalance
-              ? "*** %"
-              : stats.incomeMonth > 0
-                ? `${stats.savingsRatePct}% ${t("rateWord")}`
-                : "-"}
+          <div className="kpi-delta">
+            {stats.incomeMonth > 0 ? (
+              <>
+                <span className={hideBalance ? "dark-muted" : "up"}>
+                  {hideBalance ? "*** %" : `${stats.savingsRatePct}% ${t("rateWord")}`}
+                </span>
+                <span className="kpi-meta-secondary">
+                  {hideBalance
+                    ? "*** / ***"
+                    : `${Math.round(savedPct)}% / ${fmtCompact(monthlySavingsTarget)}`}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="dark-muted">
+                  {hideBalance
+                    ? "*** / ***"
+                    : `${Math.round(savedPct)}% / ${fmtCompact(monthlySavingsTarget)}`}
+                </span>
+                <span className="kpi-meta-secondary">
+                  {lang === "vi" ? "Mục tiêu tháng" : "Monthly target"}
+                </span>
+              </>
+            )}
           </div>
           <div className="bullet-track">
             <div className="bullet-fill" style={{ width: `${savedPct.toFixed(1)}%` }} />
@@ -247,7 +271,14 @@ export function NetWorthHero({
             {hideBalance ? "******** ₫" : hasBudget ? fmtVnd(stats.safeDailyPace, lang) : "-"}
           </div>
           <div className="kpi-delta dark-muted">
-            {hasBudget ? `${stats.daysLeft}d ${t("leftWord")}` : t("noBudgetSet")}
+            <span>{hasBudget ? `${stats.daysLeft}d ${t("leftWord")}` : t("noBudgetSet")}</span>
+            {hasBudget && (
+              <span className="kpi-meta-secondary">
+                {hideBalance
+                  ? "*** /d"
+                  : `${fmtCompact(Math.round(baseDailyAllowance))}/d ${lang === "vi" ? "TB" : "avg"}`}
+              </span>
+            )}
           </div>
           <div className="bullet-track">
             <div

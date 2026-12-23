@@ -499,11 +499,22 @@ textarea:focus-visible {
 /* ---------- Hero Top Row ---------- */
 
 .hero-top {
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: clamp(24px, 3vw, 48px);
-  align-items: end;
-  padding: 40px 0 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 36px 0 28px;
+}
+
+.hero-overview {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+  flex-wrap: wrap;
+}
+
+.hero-overview-main {
+  min-width: 0;
 }
 
 .networth-header {
@@ -538,7 +549,7 @@ textarea:focus-visible {
   gap: 8px 16px;
   font-size: 13.5px;
   color: var(--body);
-  margin-bottom: 24px;
+  margin-bottom: 0;
 }
 
 .networth-breakdown strong {
@@ -557,30 +568,40 @@ textarea:focus-visible {
 
 .kpi-stack {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-
-.kpi-tile {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
   background: var(--surface-card);
   border: 1px solid var(--border);
   border-radius: var(--r-xl);
-  padding: 18px;
+}
+
+.kpi-tile {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 20px 24px;
   position: relative;
+}
+
+.kpi-tile + .kpi-tile {
+  border-left: 1px solid var(--border);
 }
 
 .kpi-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
 .kpi-title {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .tooltip-trigger {
@@ -631,18 +652,34 @@ textarea:focus-visible {
 .kpi-num {
   font-family: var(--font-mono);
   font-weight: 500;
-  font-size: clamp(17px, 1.35vw, 21px);
-  letter-spacing: -0.02em;
+  font-size: clamp(20px, 1.8vw, 26px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
   color: var(--ink);
-  margin-bottom: 4px;
+  margin-bottom: 10px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .kpi-delta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   margin-bottom: 14px;
+}
+
+.kpi-meta-secondary {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.kpi-tile .bullet-track {
+  margin-top: auto;
 }
 
 /* ---------- Bullet Graph ---------- */
@@ -2479,7 +2516,6 @@ select.text-input {
   .nav-links {
     display: none;
   }
-  .hero-top,
   .hero-markets,
   .analytics-grid,
   .dashboard-grid,
@@ -2493,7 +2529,7 @@ select.text-input {
     border-top: 1px solid var(--border);
   }
   .kpi-stack {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -2503,6 +2539,7 @@ select.text-input {
   .ledger-modal-summary {
     grid-template-columns: 1fr;
   }
+  .kpi-tile + .kpi-tile,
   .rec-stat-box + .rec-stat-box {
     border-left: 0;
     border-top: 1px solid var(--border);
