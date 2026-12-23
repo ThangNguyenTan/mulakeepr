@@ -1,384 +1,73 @@
+# MulaKeepr Design System
+
 ## Overview
 
-Coinbase reads like an institutional financial brand that happens to trade crypto — the marketing surfaces are quiet, white-canvas, editorially-spaced, and almost monochromatic. The single brand voltage is \*\*Coinbase Blue\*\* (`{colors.primary}` — #0052ff), used scarcely: every primary CTA pill, the brand wordmark, and inline emphasis links. Beyond that one blue, the system is white canvas + ink + soft gray elevation bands + a deep near-black editorial canvas (`{colors.surface-dark}` — #0a0b0d) for full-bleed product-mockup heroes.
+MulaKeepr is a personal finance and Vietnam markets ledger built for a single owner user. It tracks VND cash and bank balances, credit-card spending cycles (Cake and VPBank Z), emergency-fund goals, street gold quotes, USD/VND rates, and daily spending pace.
 
-Type pairs \*\*CoinbaseDisplay\*\* for hero headlines with \*\*CoinbaseSans\*\* for body, captions, and navigation. Display sits at \*\*weight 400\*\* — not the 700+ typical of trading platforms. The choice signals editorial calm and institutional trust rather than fintech urgency.
+**Dial:** `ENERGY 2 / RHYTHM 2 / MOTION 1`
 
-The page rhythm rotates three modes: bright white editorial sections, soft-gray elevation bands, and \*\*full-bleed dark editorial heroes\*\* carrying layered product-UI mockup cards. The dark hero with floating dashboard mockups is the single most distinctive component.
+- **Character:** Calm, ledger-exact, warm-editorial.
+- **World:** Fine paper ledger and ink for light mode; matte slate desk and bone ink for dark mode.
+- **Focal moments:** The net worth figure in the hero band and the real transaction-derived charts below it. Everything else stays quiet so figures lead.
+- **Identity motif:** `Instrument Serif` (weight 400) for calm headings paired with `JetBrains Mono` tabular figures and a single hairline-bordered card language across both themes.
 
-\*\*Key Characteristics:\*\*
+## Palette & Contrast
 
-- Single accent color: `{colors.primary}` (#0052ff Coinbase Blue) carries every primary CTA, wordmark, and inline brand link. Used scarcely.
+Both Dark and Light themes re-theme **every** band, card, control, and tooltip equally. Every text role meets WCAG AA contrast (at least 4.5:1 for normal text).
 
-- Modest display weights — CoinbaseDisplay at weight 400, never 700+.
+### Core Tokens
 
-- Editorial pill geometry: every CTA is `{rounded.pill}` (100px), every asset glyph is `{rounded.full}`, every card is `{rounded.xl}` (24px). Sharp corners absent.
-
-- Full-bleed dark heroes with floating product-UI cards: `{component.hero-band-dark}` plus inline `{component.product-ui-card-dark}` mockups is the brand's strongest signature pattern.
-
-- Trading semantics: `{colors.semantic-up}` (#05b169) and `{colors.semantic-down}` (#cf202f) — text color only, never background fills.
-
-- 96px section rhythm — generous editorial pacing.
-
-## Colors
-
-### Brand &amp; Accent
-
-- \*\*Coinbase Blue\*\* (`{colors.primary}` — #0052ff): The single brand color. Every primary CTA pill, the Coinbase wordmark, and inline brand links.
-
-- \*\*Coinbase Blue Active\*\* (`{colors.primary-active}` — #003ecc): Press-state darken on the primary pill.
-
-- \*\*Coinbase Blue Disabled\*\* (`{colors.primary-disabled}` — #a8b8cc): Faded-blue tint for disabled CTAs.
-
-- \*\*Accent Yellow\*\* (`{colors.accent-yellow}` — #f4b000): A small sub-brand accent used very sparingly on Bitcoin/asset glyph fills inside feature cards. Illustrative-only, not an action color.
-
-### Surface
-
-- \*\*Canvas\*\* (`{colors.canvas}` — #ffffff): The default page floor.
-
-- \*\*Surface Soft\*\* (`{colors.surface-soft}` — #f7f7f7): Subtle alternating band surface.
-
-- \*\*Surface Strong\*\* (`{colors.surface-strong}` — #eef0f3): The light-gray fill behind secondary buttons, search pills, asset-icon plates.
-
-- \*\*Surface Dark\*\* (`{colors.surface-dark}` — #0a0b0d): Deep near-black canvas for full-bleed dark heroes, CTA bands. Same hex as `{[colors.ink](http://colors.ink)}` — page-floor and text-color share the value.
-
-- \*\*Surface Dark Elevated\*\* (`{colors.surface-dark-elevated}` — #16181c): One step lighter, used for floating product-UI mockup cards inside dark heroes.
-
-### Hairlines
-
-- \*\*Hairline\*\* (`{colors.hairline}` — #dee1e6): Default 1px divider on white surfaces.
-
-- \*\*Hairline Soft\*\* (`{colors.hairline-soft}` — #eef0f3): Lighter divider — same hex as `{colors.surface-strong}`.
-
-### Text
-
-- \*\*Ink\*\* (`{[colors.ink](http://colors.ink)}` — #0a0b0d): Display headings, primary nav, body emphasis.
-
-- \*\*Body\*\* (`{colors.body}` — #5b616e): Default running-text — slightly cool gray.
-
-- \*\*Body Strong\*\* (`{colors.body-strong}` — #0a0b0d): Same as ink, used for stronger emphasis.
-
-- \*\*Muted\*\* (`{colors.muted}` — #7c828a): Sub-titles, breadcrumbs, footer secondary.
-
-- \*\*Muted Soft\*\* (`{colors.muted-soft}` — #a8acb3): Disabled link text.
-
-- \*\*On Primary\*\* (`{colors.on-primary}` — #ffffff): White text on Coinbase Blue CTAs.
-
-- \*\*On Dark\*\* (`{colors.on-dark}` — #ffffff): White text on dark heroes.
-
-- \*\*On Dark Soft\*\* (`{colors.on-dark-soft}` — #a8acb3): Muted off-white for secondary text on dark.
-
-### Trading Semantics
-
-- \*\*Semantic Up\*\* (`{colors.semantic-up}` — #05b169): "Price up" green, text color only.
-
-- \*\*Semantic Down\*\* (`{colors.semantic-down}` — #cf202f): "Price down" red, text color only.
+| Token | Dark | Light | Use |
+| --- | --- | --- | --- |
+| `--canvas` | `#0b0c0e` | `#f6f3ec` | Main page canvas |
+| `--surface-band` | `#0f1114` | `#efeae0` | Alternating hero and card-records bands |
+| `--surface-card` | `#131519` | `#fffdf9` | Resting cards and modal sheets |
+| `--surface-soft` | `#181b20` | `#f2eee5` | Subtle inset stages |
+| `--surface-strong` | `#1f232a` | `#e8e2d6` | Secondary buttons, segmented tracks |
+| `--surface-input` | `#0e1014` | `#f8f5ef` | Form fields |
+| `--ink` | `#f3f0e8` | `#171511` | Primary text and active fills |
+| `--body` | `#b8b3a8` | `#4c473d` | Running copy and nav links |
+| `--muted` | `#938e82` | `#615b4f` | Labels, meta, axis text |
+| `--primary` | `#2158f5` | `#2158f5` | Single brand accent (primary CTAs, lead chart/bar series) |
+| `--primary-text` | `#8fb0ff` | `#1a47cc` | Accent text on surfaces |
+| `--accent-yellow` | `#eab348` | `#9a6700` | Street gold semantic marker and series |
+| `--semantic-up` | `#3ecf8e` | `#087849` | Gains, income, refunds |
+| `--semantic-down` | `#ff6b6b` | `#b82935` | Expenses, debt, over-pace |
+| `--border` | `rgba(243,240,232,0.085)` | `rgba(23,21,17,0.10)` | Default 1px card/section hairline |
+| `--border-strong` | `rgba(243,240,232,0.16)` | `rgba(23,21,17,0.20)` | Outline buttons and interactive borders |
 
 ## Typography
 
-### Font Family
-
-The system runs \*\*CoinbaseDisplay\*\* (display headlines), \*\*CoinbaseSans\*\* (body, navigation, captions, buttons), \*\*CoinbaseIcons\*\* (icon font), and \*\*CoinbaseMono\*\* for tabular numerical data. Fallback stack: `-apple-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`.
-
-The display/body split is functional: CoinbaseDisplay carries hero headlines only; CoinbaseSans carries everything else.
-
-### Hierarchy
-
-| Token | Size | Weight | Line Height | Letter Spacing | Use |
-
-|---|---|---|---|---|---|
-
-| `{typography.display-mega}` | 80px | 400 | 1.0 | -2px | Homepage hero h1 |
-
-| `{typography.display-xl}` | 64px | 400 | 1.0 | -1.6px | Subsidiary heroes |
-
-| `{typography.display-lg}` | 52px | 400 | 1.0 | -1.3px | Section heads |
-
-| `{typography.display-md}` | 44px | 400 | 1.09 | -1px | CTA-band headlines |
-
-| `{typography.display-sm}` | 36px | 400 | 1.11 | -0.5px | Sub-section heads — CoinbaseSans |
-
-| `{typography.title-lg}` | 32px | 400 | 1.13 | -0.4px | Card group titles |
-
-| `{typography.title-md}` | 18px | 600 | 1.33 | 0 | Component titles, asset row primary |
-
-| `{typography.title-sm}` | 16px | 600 | 1.25 | 0 | List labels |
-
-| `{typography.body-md}` | 16px | 400 | 1.5 | 0 | Default body |
-
-| `{typography.body-strong}` | 16px | 700 | 1.5 | 0 | Emphasized body |
-
-| `{typography.body-sm}` | 14px | 400 | 1.5 | 0 | Footer body |
-
-| `{typography.caption}` | 13px | 400 | 1.5 | 0 | Photo captions |
-
-| `{typography.caption-strong}` | 12px | 600 | 1.5 | 0 | Badge pill labels |
-
-| `{typography.number-display}` | 18px | 500 | 1.4 | 0 | Asset prices, percent changes — CoinbaseMono |
-
-| `{typography.button}` | 16px | 600 | 1.15 | 0 | Standard CTA pill |
-
-| `{typography.nav-link}` | 14px | 500 | 1.4 | 0 | Top-nav menu items |
-
-### Principles
-
-- \*\*Display weight stays at 400.\*\* The single most distinctive typographic choice — signals "calm institutional brand" rather than "trading-platform urgency."
-
-- \*\*Negative letter-spacing on display only.\*\* Display uses -1px to -2px tracking; body stays at 0.
-
-- \*\*CoinbaseMono on every number.\*\* Asset prices, percent changes — anything tabular renders in CoinbaseMono.
-
-### Note on Font Substitutes
-
-CoinbaseDisplay, CoinbaseSans, and CoinbaseMono are licensed Coinbase typefaces.
-
-- \*\*CoinbaseDisplay → Inter\*\* at weight 400, letter-spacing -1.5%.
-
-- \*\*CoinbaseSans → Inter\*\* at weight 400/600.
-
-- \*\*CoinbaseMono → JetBrains Mono\*\* or \*\*Geist Mono\*\* at weight 500.
-
-## Layout
-
-### Spacing System
-
-- \*\*Base unit:\*\* 4px.
-
-- \*\*Tokens:\*\* `{spacing.xxs}` 4px · `{spacing.xs}` 8px · `{[spacing.sm](http://spacing.sm)}` 12px · `{spacing.base}` 16px · `{[spacing.md](http://spacing.md)}` 20px · `{spacing.lg}` 24px · `{spacing.xl}` 32px · `{spacing.xxl}` 48px · `{spacing.section}` 96px.
-
-- \*\*Section padding:\*\* `{spacing.section}` (96px) for every major editorial band.
-
-- \*\*Card internal padding:\*\* `{spacing.xl}` (32px) for feature cards and product-UI mockups.
-
-### Grid &amp; Container
-
-- \*\*Max content width:\*\* \~1200px centered. Hero photography full-bleed.
-
-- \*\*Editorial body:\*\* Single 12-column grid.
-
-- \*\*Feature card grids:\*\* 2-up at desktop for hero splits, 3-up for benefit grids.
-
-- \*\*Footer:\*\* 6-column link list at desktop.
-
-### Whitespace Philosophy
-
-Generous editorial pacing — closer to Bloomberg or the Financial Times than to a trading dashboard. 96px between bands; cards inside bands sit 24px apart. Density lives behind login walls, not on marketing.
-
-## Elevation &amp; Depth
-
-| Level | Treatment | Use |
-
-|---|---|---|
-
-| Flat | No shadow, no border | 80% of surfaces |
-
-| Hairline border | 1px `{colors.hairline}` | Feature card outlines on white |
-
-| Soft drop | `0 4px 12px rgba(0, 0, 0, 0.04)` | Single shadow tier — hovered cards |
-
-| Photographic | Full-bleed product-UI mockups | Hero depth |
-
-### Decorative Depth
-
-- \*\*Layered product-UI cards inside dark heroes\*\* is the most distinctive decorative pattern — a `{component.product-ui-card-dark}` floats above a darker base canvas, often with a second smaller card overlapping at an angle.
-
-- \*\*Geometric brand illustrations\*\* carry illustrative depth where shadows would otherwise.
-
-## Shapes
-
-### Border Radius Scale
-
-| Token | Value | Use |
-
-|---|---|---|
-
-| `{rounded.none}` | 0px | Reserved (essentially unused) |
-
-| `{rounded.xs}` | 4px | Inline tags |
-
-| `{[rounded.sm](http://rounded.sm)}` | 8px | Compact rows |
-
-| `{[rounded.md](http://rounded.md)}` | 12px | Form inputs |
-
-| `{rounded.lg}` | 16px | Mid-size cards |
-
-| `{rounded.xl}` | 24px | Feature cards, product-UI mockups, pricing tiers |
-
-| `{rounded.pill}` | 100px | All CTA buttons, search pills, badges |
-
-| `{rounded.full}` | 9999px | Asset icon circles, avatars |
-
-Pill for interactive, card-radius (24px) for containers, full circle for icons. Sharp corners absent.
-
-## Components
-
-### Top Navigation
-
-\*\*`top-nav-light`\*\* — Default top nav on white pages. Background `{colors.canvas}`, text `{[colors.ink](http://colors.ink)}`, height 64px. Layout: Coinbase wordmark left, primary horizontal menu (Cryptocurrencies / Individuals / Businesses / Institutions / Developers / Company), search-icon + globe + Sign In + Sign Up CTAs right.
-
-\*\*`top-nav-on-dark`\*\* — Top nav over a dark hero band. Background `{colors.surface-dark}`, text `{colors.on-dark}`. Same layout.
-
-### Buttons
-
-\*\*`button-primary`\*\* — The signature Coinbase Blue pill. Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.button}` (16px / 600), padding 12px × 20px, height 44px, rounded `{rounded.pill}` (100px).
-
-\*\*`button-primary-active`\*\* — Press state. Background `{colors.primary-active}`, deeper blue.
-
-\*\*`button-primary-disabled`\*\* — Faded blue tint. Background `{colors.primary-disabled}`. Cursor not-allowed.
-
-\*\*`button-secondary-light`\*\* — Soft-gray secondary on white surfaces. Background `{colors.surface-strong}`, text `{[colors.ink](http://colors.ink)}`, same pill geometry.
-
-\*\*`button-secondary-dark`\*\* — Used on dark heroes. Background `{colors.surface-dark-elevated}`, text `{colors.on-dark}`, same pill geometry.
-
-\*\*`button-outline-on-dark`\*\* — Transparent pill with white outline. Background transparent, text `{colors.on-dark}`, 1px white border.
-
-\*\*`button-tertiary-text`\*\* — Inline text link. Background transparent, text `{colors.primary}`, type `{typography.button}`.
-
-\*\*`button-pill-cta`\*\* — Larger pill CTA used on the homepage hero ("Get started"). Same Coinbase Blue palette but with 56px height and 16px × 32px padding for a prouder stance.
-
-### Hero Bands
-
-\*\*`hero-band-dark`\*\* — The signature full-bleed dark hero. Background `{colors.surface-dark}`, text `{colors.on-dark}`, full-bleed layered product-UI mockup cards. Display headline left in `{typography.display-mega}` (80px / 400), subhead in `{typography.body-md}`, two CTAs.
-
-\*\*`hero-band-light`\*\* — White-canvas variant used on Wealth and Explore. Background `{colors.canvas}`, text `{[colors.ink](http://colors.ink)}`. Same skeleton, light palette.
-
-### Cards
-
-\*\*`product-ui-card-dark`\*\* — The floating product-UI mockup. Background `{colors.surface-dark-elevated}`, text `{colors.on-dark}`, rounded `{rounded.xl}` (24px), padding 32px. Often shown as 2-3 stacked cards at slight rotation, mimicking a layered dashboard.
-
-\*\*`product-ui-card-light`\*\* — Light-canvas variant used on Explore for asset cards. Background `{colors.canvas}`, text `{[colors.ink](http://colors.ink)}`, same geometry, 1px hairline border.
-
-\*\*`feature-card`\*\* — Used in 3-up and 2-up grids. Background `{colors.canvas}`, text `{[colors.ink](http://colors.ink)}`, type `{typography.title-md}`, rounded `{rounded.xl}`, padding 32px.
-
-### Trading Surfaces
-
-\*\*`asset-row`\*\* — Horizontal row in asset lists (Explore, Wealth). Background transparent, 1px hairline divider. Layout: 32px circular asset icon left, asset name + ticker, price column in `{typography.number-display}`, 24h change column with `{component.price-up-cell}` or `{component.price-down-cell}`.
-
-\*\*`price-up-cell`\*\* + \*\*`price-down-cell`\*\* — Inline price-change cells. Color only — green or red text in `{typography.number-display}`, no background fill.
-
-\*\*`asset-icon-circular`\*\* — Circular plate behind asset glyphs. Background `{colors.surface-strong}`, rounded `{rounded.full}`, 32px diameter.
-
-### Pricing
-
-\*\*`pricing-tier-card`\*\* — Standard pricing tier on Developer Platform. Background `{colors.canvas}`, rounded `{rounded.xl}`, padding 32px, 1px hairline border. Layout: tier name + price + feature checklist + CTA pill.
-
-\*\*`pricing-tier-featured`\*\* — The featured tier. Background `{colors.surface-dark}`, text `{colors.on-dark}`. Same skeleton, dark palette — visual inversion signals "highlighted choice" without colored ribbons.
-
-### Forms
-
-\*\*`text-input`\*\* — Standard text input. Background `{colors.canvas}`, text `{[colors.ink](http://colors.ink)}`, rounded `{[rounded.md](http://rounded.md)}` (12px), padding 14px × 16px, height 48px, 1px hairline border. On focus, border thickens to 2px Coinbase Blue.
-
-\*\*`search-input-pill`\*\* — Pill-shaped search bar. Background `{colors.surface-strong}`, rounded `{rounded.pill}`, padding 12px × 20px, height 44px.
-
-### Tags &amp; Badges
-
-\*\*`badge-pill`\*\* — Small uppercase pill used as section labels ("INSTITUTIONAL", "REGULATED"). Background `{colors.surface-strong}`, text `{[colors.ink](http://colors.ink)}`, type `{typography.caption-strong}`, rounded `{rounded.pill}`.
-
-### CTA / Footer
-
-\*\*`cta-band-dark`\*\* — Pre-footer "Take control of your money" band. Background `{colors.surface-dark}`, text `{colors.on-dark}`, vertical padding 96px. Centered headline + two CTAs.
-
-\*\*`footer-light`\*\* — Closing white-canvas footer. Background `{colors.canvas}`, text `{colors.body}`. 6-column link list.
-
-\*\*`footer-link`\*\* — Individual footer link. Background transparent, text `{colors.body}`.
-
-\*\*`legal-band`\*\* — Bottom strip beneath footer columns. All text `{colors.muted}` at `{typography.caption}`.
-
-## Do's and Don'ts
-
-### Do
-
-- Reserve `{colors.primary}` (Coinbase Blue) for primary CTAs, wordmark, brand-glyph illustrations, inline accent links.
-
-- Set every CTA as `{rounded.pill}` (100px); every asset glyph as `{rounded.full}`.
-
-- Keep CoinbaseDisplay headlines at weight 400.
-
-- Use the dark/light band rotation as page rhythm.
-
-- Render every numerical value in CoinbaseMono via `{typography.number-display}`.
-
-- Pair every dark hero with a layered product-UI mockup card stack.
-
-### Don't
-
-- Don't introduce a secondary brand color. Coinbase Blue is the only action color; trading green/red are semantic-only.
-
-- Don't bold display copy — display sits at weight 400; bolding shifts the brand voice.
-
-- Don't add drop shadow tiers — system has one shadow tier.
-
-- Don't use sharp `{rounded.none}` (0px) on CTAs.
-
-- Don't mix CoinbaseDisplay and CoinbaseSans inside the same headline.
-
-- Don't use trading green/red as a button background.
-
-- Don't extract a CTA color from a third-party widget (cookie consent, OneTrust). The brand's CTA color is what appears on actual product CTAs, not on injected modals.
-
-## Responsive Behavior
-
-### Breakpoints
-
-| Name | Width | Key Changes |
-
-|---|---|---|
-
-| Mobile | &lt; 640px | Hero h1 80→40px; feature card grid 1-up; asset row stacks; nav collapses to hamburger; layered product-UI cards collapse to single card. |
-
-| Tablet | 640–1024px | Hero h1 64px; feature card grid 2-up; asset rows stay horizontal but compress columns. |
-
-| Desktop | 1024–1280px | Full hero h1 80px; feature card grid 3-up; full asset row layout. |
-
-| Wide | &gt; 1280px | Content caps at 1200px; hero photography full-bleed. |
-
-### Touch Targets
-
-- Primary CTA pill at 44px height — at WCAG AAA.
-
-- Larger hero pill (`{component.button-pill-cta}`) at 56px — well above AAA.
-
-- Asset icon circles at 32px — borderline; padded 8px row creates effective 48px tap zone.
-
-- Search pill at 44px height — at AAA.
-
-### Collapsing Strategy
-
-- Top nav switches to hamburger sheet below 768px. Sign Up CTA stays visible.
-
-- Hero h1 steps down: 80 → 64 → 52 → 44 → 36px on smallest screens.
-
-- Layered product-UI mockup cards collapse from 2-3 stacked into a single card on mobile.
-
-- Pricing tier rows: 3-up → 2-up → 1-up.
-
-- Asset rows on mobile stack vertically: ticker line on top, price + change line beneath.
-
-## Iteration Guide
-
-1. Focus on a single component at a time. Reference YAML keys directly.
-
-2. New CTAs default to `{rounded.pill}` (100px); new icon plates default to `{rounded.full}`. Cards use `{rounded.xl}`.
-
-3. Variants live as separate entries inside the `components:` block.
-
-4. Use `{token.refs}` everywhere — never inline hex.
-
-5. Hover state never documented. Only Default and Active/Pressed.
-
-6. CoinbaseDisplay 400 for display, CoinbaseSans 400/600/700 for body. CoinbaseMono on every number.
-
-7. Coinbase Blue stays scarce — one or two blue moments per band.
-
-## Known Gaps
-
-- CoinbaseDisplay, CoinbaseSans, CoinbaseMono are licensed; Inter and JetBrains Mono are documented substitutes.
-
-- In-product trading surfaces (order book, charts, order forms) are behind login walls — this document covers marketing only.
-
-- Animation timings out of scope.
-
-- Form validation states beyond focus not visible on captured surfaces.
-
-- Accent yellow appears only inside Bitcoin asset glyph illustrations; documented as illustrative-only.
-
+- **Display / Headings (`--font-display`):** `Instrument Serif`, weight `400`, normal style.
+  - Brand wordmark: `24px`.
+  - Section, card, modal, and daily tip headings: unified `26px`, line-height `1.15`, letter-spacing `-0.015em`.
+  - Command palette title: `22px`.
+- **UI & Body (`--font-sans`):** `Plus Jakarta Sans`, weights `400`, `500`, `600`.
+  - Body copy: `15px` to `16px`, line-height `1.5`.
+  - Labels and table headers: `12px`, sentence case, weight `500`, color `--muted`.
+- **Numbers (`--font-mono`):** `JetBrains Mono` with `font-variant-numeric: tabular-nums`. Used strictly for currency amounts, rates, deltas, dates, and chart ticks.
+
+## Layout & Rhythm
+
+- **Container:** `max-width: 1360px` centered, horizontal padding `clamp(16px, 3vw, 32px)`.
+- **Band alternation:**
+  1. Hero & Markets (`--surface-band`, bottom hairline border)
+  2. Analytics & Dashboard (`--canvas`)
+  3. Card Spending Records (`--surface-band`, top and bottom hairline borders)
+  4. Daily 100k+ Tip & Footer (`--canvas`)
+- **Grids:** Consistent `1.2fr 0.8fr` 2-column rhythm for Hero Top, Analytics, and Dashboard, collapsing cleanly to `1fr` below `1024px`.
+- **Top Navigation:** Brand anchor, 5 real section anchors (`Markets`, `Analytics`, `Ledger`, `Card Records`, `Daily Tip` on desktop), language switcher, command trigger, theme toggle, privacy mask, OCR shortcut, and settings.
+
+## Elevation, Radius & Motion
+
+- **Radius scale:** `--r-sm: 6px` (tags, keycaps), `--r-md: 10px` (inputs, compact controls, row buttons), `--r-lg: 14px` (nested inset stages), `--r-xl: 18px` (cards and modal sheets), `--r-pill: 9999px` (buttons, segmented tracks).
+- **Elevation:** Resting cards are flat with `1px solid var(--border)` (no heavy shadows, no background noise, no decorative glows). A single subtle hover shadow (`--shadow-hover`) lifts interactive cards gently. Modal sheets and tooltips carry elevated shadows.
+- **Glassmorphism:** Used strictly on `.sheet-backdrop` (`backdrop-filter: blur(6px)`) only.
+- **Motion:** `MOTION 1`. Fast color, border, background, and opacity transitions using `--ease-apple` (`cubic-bezier(0.22, 1, 0.36, 1)`). No looping pulses, no hover rotations, and no chart replay flicker on filter/quote updates. Respects `prefers-reduced-motion: reduce`.
+
+## Accessibility & Data Honesty
+
+- Minimum `44px` tap targets on mobile/coarse pointers for all icon buttons, row actions, steppers, and tooltip triggers.
+- Visible `:focus-visible` ring on every focusable control and native `<button>` / `<a>` elements for interactive rows and actions.
+- All dialogs expose `role="dialog"` and `aria-modal="true"`, and close on `Escape`.
+- Charts and bullet graphs reflect recorded transactions, real spending-cycle dates, and real targets. Empty states clearly explain why data is empty and offer the next action.

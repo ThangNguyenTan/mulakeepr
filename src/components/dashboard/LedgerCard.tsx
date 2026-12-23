@@ -103,7 +103,7 @@ export function LedgerCard({
 
       <div className="ledger-controls">
         <div className="search-wrap">
-          <Search size={16} strokeWidth={1.8} className="search-icon" />
+          <Search size={16} strokeWidth={1.8} className="search-icon" aria-hidden="true" />
           <input
             ref={searchInputRef}
             className="search-pill"
@@ -111,6 +111,7 @@ export function LedgerCard({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("searchPlaceholder")}
+            aria-label={t("searchPlaceholder")}
           />
         </div>
 
@@ -208,33 +209,30 @@ export function LedgerCard({
                     <button
                       type="button"
                       onClick={() => onDuplicateTransaction(tx)}
-                      className="muted"
-                      style={{ width: 32, height: 32, display: "grid", placeItems: "center" }}
+                      className="row-action-btn"
                       title={t("duplicateEntry")}
                       aria-label={t("duplicateEntry")}
                     >
-                      <Copy size={14} strokeWidth={1.6} />
+                      <Copy size={14} strokeWidth={1.6} aria-hidden="true" />
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => onEditTransaction(tx)}
-                    className="muted"
-                    style={{ width: 32, height: 32, display: "grid", placeItems: "center" }}
+                    className="row-action-btn"
                     title={t("editEntryTitle")}
                     aria-label={t("editEntryTitle")}
                   >
-                    <Pencil size={14} strokeWidth={1.6} />
+                    <Pencil size={14} strokeWidth={1.6} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteTransaction(tx.id)}
-                    className="muted"
-                    style={{ width: 32, height: 32, display: "grid", placeItems: "center" }}
+                    className="row-action-btn"
                     title={lang === "vi" ? "Xóa giao dịch" : "Delete entry"}
                     aria-label="Delete entry"
                   >
-                    <Trash2 size={14} strokeWidth={1.6} />
+                    <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
                   </button>
                 </div>
               </div>

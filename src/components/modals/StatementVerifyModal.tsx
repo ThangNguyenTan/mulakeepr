@@ -160,7 +160,12 @@ export function StatementVerifyModal({
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} />
-      <aside className="sheet sheet-wide" aria-label={t("stmtVerifyTitle")}>
+      <aside
+        className="sheet sheet-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("stmtVerifyTitle")}
+      >
         <div className="sheet-header">
           <div>
             <h2 className="sheet-title">{t("stmtVerifyTitle")}</h2>
@@ -169,7 +174,7 @@ export function StatementVerifyModal({
             </div>
           </div>
           <button type="button" className="icon-btn-light" onClick={onClose} aria-label="Close">
-            <X size={16} strokeWidth={1.8} />
+            <X size={16} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 
@@ -288,7 +293,14 @@ export function StatementVerifyModal({
                 className="ocr-dropzone"
                 tabIndex={0}
                 role="button"
+                aria-label={t("stmtDropTitle")}
                 onClick={() => fileRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileRef.current?.click();
+                  }
+                }}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
@@ -307,7 +319,7 @@ export function StatementVerifyModal({
                     margin: "0 auto 10px",
                   }}
                 >
-                  {fileName ? <FileSpreadsheet size={20} strokeWidth={1.6} /> : <Upload size={20} strokeWidth={1.6} />}
+                  {fileName ? <FileSpreadsheet size={20} strokeWidth={1.6} aria-hidden="true" /> : <Upload size={20} strokeWidth={1.6} aria-hidden="true" />}
                 </div>
                 <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>
                   {parsing ? t("stmtParsing") : fileName || t("stmtDropTitle")}
@@ -327,6 +339,7 @@ export function StatementVerifyModal({
                     <Lock
                       size={14}
                       strokeWidth={1.8}
+                      aria-hidden="true"
                       style={{
                         position: "absolute",
                         left: 12,
@@ -340,6 +353,7 @@ export function StatementVerifyModal({
                       style={{ paddingLeft: 34 }}
                       type="password"
                       placeholder={t("stmtPdfPasswordPlaceholder")}
+                      aria-label={t("stmtPdfPasswordPlaceholder")}
                       value={pdfPassword}
                       onChange={(e) => setPdfPassword(e.target.value)}
                     />
@@ -356,6 +370,7 @@ export function StatementVerifyModal({
                 className="text-input mono"
                 style={{ height: 132, padding: 12, resize: "vertical" }}
                 placeholder="13/12/2026 Shopee VN -1,777,930&#10;14/12/2026 Hoan tien Shopee 150,000"
+                aria-label={t("stmtPasteTab")}
                 value={pastedText}
                 onChange={(e) => setPastedText(e.target.value)}
               />
@@ -379,13 +394,13 @@ export function StatementVerifyModal({
                 gap: 8,
                 padding: "10px 12px",
                 borderRadius: "var(--r-md)",
-                background: "rgba(5, 177, 105, 0.12)",
-                color: "var(--up, #05b169)",
+                background: "var(--semantic-up-bg)",
+                color: "var(--semantic-up)",
                 fontSize: 13,
                 fontWeight: 600,
               }}
             >
-              <CheckCircle2 size={16} strokeWidth={2} />
+              <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>
                 {syncSummary.mode === "append"
                   ? syncSummary.loggedCount > 0

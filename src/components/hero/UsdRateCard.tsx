@@ -31,6 +31,7 @@ export const UsdRateCard = React.memo(function UsdRateCard({
   const [usdVal, setUsdVal] = useState("100");
   const [vndVal, setVndVal] = useState(() => Math.round(100 * activeRate).toLocaleString("en-US"));
   const [lastEdited, setLastEdited] = useState<"USD" | "VND">("USD");
+  const [swapped, setSwapped] = useState(false);
 
   useEffect(() => {
     if (lastEdited === "USD") {
@@ -71,7 +72,7 @@ export const UsdRateCard = React.memo(function UsdRateCard({
       <div className="card-header">
         <div className="card-title-group">
           <span className="asset-circle usd" aria-hidden="true">
-            <DollarSign size={16} strokeWidth={1.8} />
+            <DollarSign size={16} strokeWidth={1.8} aria-hidden="true" />
           </span>
           <div>
             <h2 className="card-title">USD / VND</h2>
@@ -115,38 +116,71 @@ export const UsdRateCard = React.memo(function UsdRateCard({
       </div>
 
       <div className="fx-strip">
-        <label className="fx-field">
-          <span className="fx-badge">USD</span>
-          <input
-            className="fx-input"
-            type="text"
-            inputMode="decimal"
-            value={usdVal}
-            onChange={(e) => handleUsdInput(e.target.value)}
-            aria-label="USD amount"
-          />
-        </label>
+        {swapped ? (
+          <label className={`fx-field ${lastEdited === "VND" ? "is-active" : ""}`}>
+            <span className="fx-badge">VND</span>
+            <input
+              className="fx-input"
+              type="text"
+              inputMode="numeric"
+              value={vndVal}
+              onChange={(e) => handleVndInput(e.target.value)}
+              aria-label="VND amount"
+            />
+          </label>
+        ) : (
+          <label className={`fx-field ${lastEdited === "USD" ? "is-active" : ""}`}>
+            <span className="fx-badge">USD</span>
+            <input
+              className="fx-input"
+              type="text"
+              inputMode="decimal"
+              value={usdVal}
+              onChange={(e) => handleUsdInput(e.target.value)}
+              aria-label="USD amount"
+            />
+          </label>
+        )}
 
         <button
           type="button"
           className="fx-swap-btn"
-          onClick={() => setLastEdited((p) => (p === "USD" ? "VND" : "USD"))}
-          aria-label="Swap USD and VND focus"
+          aria-pressed={swapped}
+          title={t("swapDirectionLabel")}
+          onClick={() => {
+            setSwapped((s) => !s);
+            setLastEdited((p) => (p === "USD" ? "VND" : "USD"));
+          }}
+          aria-label={t("swapDirectionLabel")}
         >
-          <ArrowLeftRight size={15} strokeWidth={1.8} />
+          <ArrowLeftRight size={15} strokeWidth={1.8} aria-hidden="true" />
         </button>
 
-        <label className="fx-field">
-          <span className="fx-badge">VND</span>
-          <input
-            className="fx-input"
-            type="text"
-            inputMode="numeric"
-            value={vndVal}
-            onChange={(e) => handleVndInput(e.target.value)}
-            aria-label="VND amount"
-          />
-        </label>
+        {swapped ? (
+          <label className={`fx-field ${lastEdited === "USD" ? "is-active" : ""}`}>
+            <span className="fx-badge">USD</span>
+            <input
+              className="fx-input"
+              type="text"
+              inputMode="decimal"
+              value={usdVal}
+              onChange={(e) => handleUsdInput(e.target.value)}
+              aria-label="USD amount"
+            />
+          </label>
+        ) : (
+          <label className={`fx-field ${lastEdited === "VND" ? "is-active" : ""}`}>
+            <span className="fx-badge">VND</span>
+            <input
+              className="fx-input"
+              type="text"
+              inputMode="numeric"
+              value={vndVal}
+              onChange={(e) => handleVndInput(e.target.value)}
+              aria-label="VND amount"
+            />
+          </label>
+        )}
       </div>
 
       <div className="mini-chart-wrap">
@@ -154,7 +188,7 @@ export const UsdRateCard = React.memo(function UsdRateCard({
           <span>{t("usd7dTitle")}</span>
           <div className="chart-legend">
             <span className="legend-item">
-              <span className="legend-line" style={{ background: "#6ea1ff" }} />
+              <span className="legend-line" style={{ background: "var(--chart-line-blue)" }} />
               <span>{t("marketMode")}</span>
             </span>
             <span className="legend-item">
@@ -163,7 +197,7 @@ export const UsdRateCard = React.memo(function UsdRateCard({
                 style={{
                   height: 2,
                   background:
-                    "repeating-linear-gradient(90deg, rgba(244,241,230,0.65) 0 4px, transparent 4px 7px)",
+                    "repeating-linear-gradient(90deg, var(--body) 0 4px, transparent 4px 7px)",
                 }}
               />
               <span>{t("streetMode")}</span>
@@ -177,26 +211,26 @@ export const UsdRateCard = React.memo(function UsdRateCard({
           series={[
             {
               id: "usd-market",
-              color: "#6ea1ff",
+              color: "var(--chart-line-blue)",
               values: usdHistory.map((d) => d.market),
               strokeWidth: 2,
               dotRadius: 3,
             },
             {
               id: "usd-street",
-              color: "rgba(255,255,255,0.65)",
+              color: "var(--body)",
               values: usdHistory.map((d) => d.street),
               dashed: true,
               strokeWidth: 1.6,
-              dotRadius: 3,
+              dotRadius: 2.8,
             },
           ]}
           formatYTick={(tk) => `${(tk / 1000).toFixed(1)}k`}
           renderTooltip={(i) => {
             const d = usdHistory[i];
             if (!d) return "";
-            return `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${d.day}</div>
-              <div><span style="color:#6ea1ff;">●</span> ${t("marketMode")}: <strong class="mono">${fmtVnd(d.market, lang)}</strong></div>
+            return `<div class="mono" style="color:var(--tooltip-muted);margin-bottom:4px;">${d.day}</div>
+              <div><span style="color:var(--chart-line-blue);">●</span> ${t("marketMode")}: <strong class="mono">${fmtVnd(d.market, lang)}</strong></div>
               <div><span>○</span> ${t("streetMode")}: <strong class="mono">${fmtVnd(d.street, lang)}</strong></div>`;
           }}
           onHoverTooltip={onHoverTooltip}

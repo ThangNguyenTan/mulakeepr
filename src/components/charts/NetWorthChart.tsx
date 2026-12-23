@@ -1,79 +1,25 @@
 import React, { useState } from "react";
+import { computeNetWorthSeries, type NetWorthTimeframe } from "../../domain/finance";
 import { fmtVnd } from "../../domain/format";
+import type { Transaction } from "../../domain/types";
 import { useI18n } from "../../i18n/I18nContext";
 
-export type Timeframe = "1D" | "7D" | "30D" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
+export type Timeframe = NetWorthTimeframe;
 const TIMEFRAMES: Timeframe[] = ["1D", "7D", "30D", "3M", "6M", "YTD", "1Y", "ALL"];
 
 interface NetWorthChartProps {
   currentNetWorthVnd: number;
+  transactions?: Transaction[];
+  todayIso?: string;
   hideBalance: boolean;
   onHoverTooltip: (evt: React.MouseEvent, html: string) => void;
   onLeaveTooltip: () => void;
 }
 
-function buildSeries(tf: Timeframe, nowVal: number) {
-  const factors: Record<Timeframe, Array<{ label: string; ratio: number }>> = {
-    "1D": [
-      { label: "09:00", ratio: 0.997 },
-      { label: "12:00", ratio: 0.998 },
-      { label: "15:00", ratio: 0.999 },
-      { label: "Now", ratio: 1 },
-    ],
-    "7D": [
-      { label: "D-6", ratio: 0.972 },
-      { label: "D-4", ratio: 0.981 },
-      { label: "D-2", ratio: 0.991 },
-      { label: "Today", ratio: 1 },
-    ],
-    "30D": [
-      { label: "W1", ratio: 0.94 },
-      { label: "W2", ratio: 0.958 },
-      { label: "W3", ratio: 0.978 },
-      { label: "Now", ratio: 1 },
-    ],
-    "3M": [
-      { label: "M-2", ratio: 0.89 },
-      { label: "M-1", ratio: 0.94 },
-      { label: "Now", ratio: 1 },
-    ],
-    "6M": [
-      { label: "Jul", ratio: 0.82 },
-      { label: "Aug", ratio: 0.85 },
-      { label: "Sep", ratio: 0.885 },
-      { label: "Oct", ratio: 0.92 },
-      { label: "Nov", ratio: 0.96 },
-      { label: "Dec", ratio: 1 },
-    ],
-    YTD: [
-      { label: "Jan", ratio: 0.66 },
-      { label: "Apr", ratio: 0.74 },
-      { label: "Jul", ratio: 0.82 },
-      { label: "Oct", ratio: 0.92 },
-      { label: "Dec", ratio: 1 },
-    ],
-    "1Y": [
-      { label: "Q1", ratio: 0.69 },
-      { label: "Q2", ratio: 0.77 },
-      { label: "Q3", ratio: 0.885 },
-      { label: "Q4", ratio: 1 },
-    ],
-    ALL: [
-      { label: "2023", ratio: 0.35 },
-      { label: "2024", ratio: 0.54 },
-      { label: "2025", ratio: 0.75 },
-      { label: "2026", ratio: 1 },
-    ],
-  };
-
-  return factors[tf].map((f) => ({
-    label: f.label,
-    val: Math.round(nowVal * f.ratio),
-  }));
-}
-
 export function NetWorthChart({
   currentNetWorthVnd,
+  transactions = [],
+  todayIso,
   hideBalance,
   onHoverTooltip,
   onLeaveTooltip,
@@ -82,9 +28,11 @@ export function NetWorthChart({
   const [tf, setTf] = useState<Timeframe>("6M");
   const [hoverX, setHoverX] = useState<number | null>(null);
 
-  const series = buildSeries(tf, Math.max(0, currentNetWorthVnd));
-  const first = series[0].val;
-  const last = series[series.length - 1].val;
+  const effTodayIso = todayIso ?? new Date().toISOString().slice(0, 10);
+  const series = computeNetWorthSeries(transactions, Math.max(0, currentNetWorthVnd), tf, effTodayIso);
+  const hasActivity = series.some((p) => p.hasActivity);
+  const first = series[0]?.val ?? 0;
+  const last = series[series.length - 1]?.val ?? 0;
   const diff = last - first;
   const pct = first > 0 ? ((diff / first) * 100).toFixed(1) : "0.0";
 
@@ -148,22 +96,10 @@ export function NetWorthChart({
 
       <div className="chart-shell">
         <svg
-          key={tf}
           viewBox={`0 0 ${w} ${h}`}
           style={{ width: "100%", height: "auto", display: "block" }}
           preserveAspectRatio="xMidYMid meet"
         >
-          <defs>
-            <clipPath id="nwClip">
-              <rect
-                className="clip-reveal-rect"
-                x={padL - 4}
-                y={0}
-                width={w - padL - padR + 8}
-                height={h}
-              />
-            </clipPath>
-          </defs>
           {ticks.map((tk, idx) => (
             <g key={idx}>
               <line
@@ -210,8 +146,8 @@ export function NetWorthChart({
               strokeDasharray="3 3"
             />
           )}
-          <g clipPath="url(#nwClip)">
-            <polygon className="chart-area-anim" points={areaPts} fill="var(--chart-area-blue)" />
+          <g>
+            <polygon points={areaPts} fill="var(--chart-area-blue)" />
             <polyline
               fill="none"
               stroke="var(--chart-line-blue)"
@@ -226,8 +162,6 @@ export function NetWorthChart({
             return (
               <g key={s.label}>
                 <circle
-                  className="chart-dot-anim"
-                  style={{ animationDelay: `${220 + i * 50}ms` }}
                   cx={cx}
                   cy={yPos(s.val)}
                   r="4"
@@ -247,9 +181,9 @@ export function NetWorthChart({
                     onHoverTooltip(
                       e,
                       hideBalance
-                        ? `<div class="mono" style="color:#a8acb3;margin-bottom:2px;">${s.label}</div>
+                        ? `<div class="mono" style="color:var(--tooltip-muted);margin-bottom:2px;">${s.label}</div>
                       <div><strong class="mono">******** ₫</strong></div>`
-                        : `<div class="mono" style="color:#a8acb3;margin-bottom:2px;">${s.label}</div>
+                        : `<div class="mono" style="color:var(--tooltip-muted);margin-bottom:2px;">${s.label}</div>
                       <div><strong class="mono">${fmtVnd(s.val, lang)}</strong></div>`
                     );
                   }}
@@ -262,6 +196,7 @@ export function NetWorthChart({
             );
           })}
         </svg>
+        {!hasActivity && <div className="chart-note">{t("chartNoHistoryNote")}</div>}
       </div>
     </article>
   );

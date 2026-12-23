@@ -174,7 +174,7 @@ export function OnboardingModal({
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} />
-      <aside className="sheet" aria-label={t("onboardingTitle")}>
+      <aside className="sheet" role="dialog" aria-modal="true" aria-label={t("onboardingTitle")}>
         <div className="sheet-header">
           <div>
             <h2 className="sheet-title">{t("onboardingTitle")}</h2>
@@ -183,7 +183,7 @@ export function OnboardingModal({
             </div>
           </div>
           <button type="button" className="icon-btn-light" onClick={onClose} aria-label="Close">
-            <X size={16} strokeWidth={1.8} />
+            <X size={16} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 

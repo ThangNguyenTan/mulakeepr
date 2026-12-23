@@ -133,7 +133,7 @@ export function SumUpTodayModal({
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} />
-      <aside className="sheet" aria-label={t("sumUpTitle")}>
+      <aside className="sheet" role="dialog" aria-modal="true" aria-label={t("sumUpTitle")}>
         <div className="sheet-header">
           <div>
             <h2 className="sheet-title">{t("sumUpTitle")}</h2>
@@ -142,7 +142,7 @@ export function SumUpTodayModal({
             </div>
           </div>
           <button type="button" className="icon-btn-light" onClick={onClose} aria-label="Close">
-            <X size={16} strokeWidth={1.8} />
+            <X size={16} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 
@@ -324,7 +324,7 @@ export function SumUpTodayModal({
                 <div className="sumup-stat">
                   <div className="sumup-stat-label">{t("suStatPace")}</div>
                   <div className="sumup-stat-val">
-                    {monthlyBudget > 0 ? `${money(summary.newPace)}/d` : "—"}
+                    {monthlyBudget > 0 ? `${money(summary.newPace)}/d` : "-"}
                   </div>
                 </div>
               </div>

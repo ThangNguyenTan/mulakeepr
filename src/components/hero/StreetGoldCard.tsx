@@ -39,6 +39,7 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
   const [goldVal, setGoldVal] = useState("1");
   const [vndVal, setVndVal] = useState(() => Math.round(streetBuyChi).toLocaleString("en-US"));
   const [lastEdited, setLastEdited] = useState<"GOLD" | "VND">("GOLD");
+  const [swapped, setSwapped] = useState(false);
 
   const mult = goldUnit === "CHI" ? 1 : 10;
   const unitRate = streetBuyChi * mult;
@@ -214,38 +215,71 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
       )}
 
       <div className="fx-strip">
-        <label className="fx-field">
-          <span className="fx-badge">{badgeLabel}</span>
-          <input
-            className="fx-input"
-            type="text"
-            inputMode="decimal"
-            value={goldVal}
-            onChange={(e) => handleGoldInput(e.target.value)}
-            aria-label="Gold amount"
-          />
-        </label>
+        {swapped ? (
+          <label className={`fx-field ${lastEdited === "VND" ? "is-active" : ""}`}>
+            <span className="fx-badge">VND</span>
+            <input
+              className="fx-input"
+              type="text"
+              inputMode="numeric"
+              value={vndVal}
+              onChange={(e) => handleVndInput(e.target.value)}
+              aria-label="Gold VND amount"
+            />
+          </label>
+        ) : (
+          <label className={`fx-field ${lastEdited === "GOLD" ? "is-active" : ""}`}>
+            <span className="fx-badge">{badgeLabel}</span>
+            <input
+              className="fx-input"
+              type="text"
+              inputMode="decimal"
+              value={goldVal}
+              onChange={(e) => handleGoldInput(e.target.value)}
+              aria-label="Gold amount"
+            />
+          </label>
+        )}
 
         <button
           type="button"
           className="fx-swap-btn"
-          onClick={() => setLastEdited((p) => (p === "GOLD" ? "VND" : "GOLD"))}
-          aria-label="Swap Gold and VND focus"
+          aria-pressed={swapped}
+          title={t("swapDirectionLabel")}
+          onClick={() => {
+            setSwapped((s) => !s);
+            setLastEdited((p) => (p === "GOLD" ? "VND" : "GOLD"));
+          }}
+          aria-label={t("swapDirectionLabel")}
         >
-          <ArrowLeftRight size={15} strokeWidth={1.8} />
+          <ArrowLeftRight size={15} strokeWidth={1.8} aria-hidden="true" />
         </button>
 
-        <label className="fx-field">
-          <span className="fx-badge">VND</span>
-          <input
-            className="fx-input"
-            type="text"
-            inputMode="numeric"
-            value={vndVal}
-            onChange={(e) => handleVndInput(e.target.value)}
-            aria-label="Gold VND amount"
-          />
-        </label>
+        {swapped ? (
+          <label className={`fx-field ${lastEdited === "GOLD" ? "is-active" : ""}`}>
+            <span className="fx-badge">{badgeLabel}</span>
+            <input
+              className="fx-input"
+              type="text"
+              inputMode="decimal"
+              value={goldVal}
+              onChange={(e) => handleGoldInput(e.target.value)}
+              aria-label="Gold amount"
+            />
+          </label>
+        ) : (
+          <label className={`fx-field ${lastEdited === "VND" ? "is-active" : ""}`}>
+            <span className="fx-badge">VND</span>
+            <input
+              className="fx-input"
+              type="text"
+              inputMode="numeric"
+              value={vndVal}
+              onChange={(e) => handleVndInput(e.target.value)}
+              aria-label="Gold VND amount"
+            />
+          </label>
+        )}
       </div>
 
       <div className="mini-chart-wrap">
@@ -265,19 +299,19 @@ export const StreetGoldCard = React.memo(function StreetGoldCard({
           series={[
             {
               id: "street-gold",
-              color: "#f4b000",
+              color: "var(--accent-yellow)",
               values: data.map((d) => d.street),
-              areaFill: "rgba(244, 176, 0, 0.10)",
-              strokeWidth: 2.2,
-              dotRadius: 3.4,
+              areaFill: "var(--accent-gold-bg)",
+              strokeWidth: 2,
+              dotRadius: 3,
             },
           ]}
           formatYTick={(tk) => `${(tk / 1_000_000).toFixed(1)}M`}
           renderTooltip={(i) => {
             const d = data[i];
             if (!d) return "";
-            return `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${d.day}</div>
-              <div><span style="color:#f4b000;">●</span> ${t("streetGoldName")}: <strong class="mono">${fmtVnd(d.street, lang)}</strong>${unitSuffix}</div>`;
+            return `<div class="mono" style="color:var(--tooltip-muted);margin-bottom:4px;">${d.day}</div>
+              <div><span style="color:var(--accent-yellow);">●</span> ${t("streetGoldName")}: <strong class="mono">${fmtVnd(d.street, lang)}</strong>${unitSuffix}</div>`;
           }}
           onHoverTooltip={onHoverTooltip}
           onLeaveTooltip={onLeaveTooltip}

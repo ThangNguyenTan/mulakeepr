@@ -172,7 +172,7 @@ export function CardRecordsBand({
                   aria-label="Previous statement month"
                   onClick={() => setSelectedMonth(shiftStatementMonth(activeMonthStr, -1))}
                 >
-                  <ChevronLeft size={15} strokeWidth={1.8} />
+                  <ChevronLeft size={15} strokeWidth={1.8} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -191,7 +191,7 @@ export function CardRecordsBand({
                   aria-label="Next statement month"
                   onClick={() => setSelectedMonth(shiftStatementMonth(activeMonthStr, 1))}
                 >
-                  <ChevronRight size={15} strokeWidth={1.8} />
+                  <ChevronRight size={15} strokeWidth={1.8} aria-hidden="true" />
                 </button>
               </div>
 
@@ -238,7 +238,7 @@ export function CardRecordsBand({
                   )
                 }
               >
-                <FileCheck2 size={14} strokeWidth={1.8} />
+                <FileCheck2 size={14} strokeWidth={1.8} aria-hidden="true" />
                 <span>{t("verifyStmtBtn")}</span>
               </button>
 
@@ -438,7 +438,7 @@ export function CardRecordsBand({
                       }}
                       aria-label="Previous page"
                     >
-                      <ChevronLeft size={14} strokeWidth={1.8} />
+                      <ChevronLeft size={14} strokeWidth={1.8} aria-hidden="true" />
                     </button>
                     <span className="mono" style={{ fontSize: 12, padding: "0 4px" }}>
                       {safePage} / {totalPages}
@@ -453,7 +453,7 @@ export function CardRecordsBand({
                       }}
                       aria-label="Next page"
                     >
-                      <ChevronRight size={14} strokeWidth={1.8} />
+                      <ChevronRight size={14} strokeWidth={1.8} aria-hidden="true" />
                     </button>
                   </>
                 )}

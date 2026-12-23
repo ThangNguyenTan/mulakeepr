@@ -237,7 +237,17 @@ export function SavingsGoalsCard({
       )}
 
       <div>
-        {goals.map((g) => {
+        {goals.length === 0 ? (
+          <div className="empty-state">
+            <div className="muted" style={{ fontSize: 13.5 }}>
+              {t("noGoalsYet")}
+            </div>
+            <button type="button" className="btn btn-sm btn-secondary-light" onClick={openNewEditor}>
+              {t("newGoalBtn")}
+            </button>
+          </div>
+        ) : (
+          goals.map((g) => {
           const name = lang === "vi" ? g.nameVi : g.nameEn;
           const liveSaved =
             g.id === "g-emergency"
@@ -281,22 +291,22 @@ export function SavingsGoalsCard({
                   </span>
                   <button
                     type="button"
-                    className="goal-icon-btn"
+                    className="row-action-btn"
                     onClick={() => openEditEditor(g)}
                     title={lang === "vi" ? "Sửa mục tiêu" : "Edit goal"}
                     aria-label="Edit goal"
                   >
-                    <Pencil size={13} strokeWidth={1.7} />
+                    <Pencil size={13} strokeWidth={1.7} aria-hidden="true" />
                   </button>
                   {g.id !== "g-emergency" && (
                     <button
                       type="button"
-                      className="goal-icon-btn"
+                      className="row-action-btn"
                       onClick={() => void onDeleteGoal(g.id)}
                       title={lang === "vi" ? "Xóa mục tiêu" : "Delete goal"}
                       aria-label="Delete goal"
                     >
-                      <Trash2 size={13} strokeWidth={1.7} />
+                      <Trash2 size={13} strokeWidth={1.7} aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -304,7 +314,6 @@ export function SavingsGoalsCard({
 
               <div className="bullet-track light">
                 <div className="bullet-fill" style={{ width: `${pct}%` }} />
-                <div className="bullet-target" style={{ left: "92%" }} />
               </div>
 
               {!isLiveSyncedGoal(g.id) && g.unit === "VND" && liveSaved < g.target && (
@@ -328,7 +337,8 @@ export function SavingsGoalsCard({
               )}
             </div>
           );
-        })}
+        })
+        )}
       </div>
     </section>
   );

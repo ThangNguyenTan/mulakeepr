@@ -1,4 +1,5 @@
 import { CheckSquare, Info } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { MonthlyStats, NetWorthSummary } from "../../domain/finance";
 import { fmtCompact, fmtVnd } from "../../domain/format";
 import { formatCycleRange } from "../../domain/statementCycle";
@@ -14,6 +15,7 @@ interface NetWorthHeroProps {
   streetBuyChi: number;
   monthlyBudget: number;
   monthlySavingsTarget: number;
+  todayIso?: string;
   onLogEntry: () => void;
   onTransferSavings: () => void;
   onSumUpToday: () => void;
@@ -29,11 +31,31 @@ export function NetWorthHero({
   streetBuyChi,
   monthlyBudget,
   monthlySavingsTarget,
+  todayIso,
   onLogEntry,
   onTransferSavings,
   onSumUpToday,
 }: NetWorthHeroProps) {
   const { lang, t } = useI18n();
+  const [openTip, setOpenTip] = useState<"spent" | "saved" | "pace" | null>(null);
+
+  useEffect(() => {
+    if (!openTip) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenTip(null);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement)?.closest?.(".tooltip-trigger")) {
+        setOpenTip(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("click", onClick);
+    };
+  }, [openTip]);
 
   const renderNetWorth = () => {
     if (hideBalance) {
@@ -53,6 +75,25 @@ export function NetWorthHero({
     ? Math.min(100, (stats.spentMonth / Math.max(1, monthlyBudget)) * 100)
     : 0;
   const savedPct = Math.min(100, (stats.savedMonth / Math.max(1, monthlySavingsTarget)) * 100);
+
+  const effTodayIso = todayIso ?? new Date().toISOString().slice(0, 10);
+  const startMs = Date.parse(`${stats.periodStartIso}T00:00:00Z`);
+  const endMs = Date.parse(`${stats.periodEndIso}T00:00:00Z`);
+  const todayMs = Date.parse(`${effTodayIso}T00:00:00Z`);
+  const totalCycleDays =
+    Number.isFinite(startMs) && Number.isFinite(endMs)
+      ? Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1)
+      : 30;
+  const elapsedDays =
+    Number.isFinite(startMs) && Number.isFinite(todayMs)
+      ? Math.max(0, Math.min(totalCycleDays, Math.round((todayMs - startMs) / 86_400_000) + 1))
+      : 0;
+  const cycleElapsedPct = Math.round((elapsedDays / totalCycleDays) * 100);
+
+  const baseDailyAllowance = hasBudget ? monthlyBudget / totalCycleDays : 0;
+  const pacePct = hasBudget
+    ? Math.min(100, Math.round((stats.safeDailyPace / Math.max(1, baseDailyAllowance)) * 100))
+    : 0;
 
   return (
     <section className="hero-top">
@@ -115,7 +156,7 @@ export function NetWorthHero({
             {t("transferCta")}
           </button>
           <button type="button" className="btn btn-secondary-dark" onClick={onSumUpToday}>
-            <CheckSquare size={15} strokeWidth={1.8} />
+            <CheckSquare size={15} strokeWidth={1.8} aria-hidden="true" />
             <span>{t("sumUpTodayBtn")}</span>
           </button>
         </div>
@@ -125,8 +166,14 @@ export function NetWorthHero({
         <div className="kpi-tile">
           <div className="kpi-head">
             <span className="kpi-title">{t("spentMonth")}</span>
-            <button type="button" className="tooltip-trigger" aria-label={t("spentMonth")}>
-              <Info size={14} strokeWidth={1.8} />
+            <button
+              type="button"
+              className={`tooltip-trigger ${openTip === "spent" ? "is-open" : ""}`}
+              aria-label={t("spentMonth")}
+              aria-expanded={openTip === "spent"}
+              onClick={() => setOpenTip((cur) => (cur === "spent" ? null : "spent"))}
+            >
+              <Info size={14} strokeWidth={1.8} aria-hidden="true" />
               <span className="tooltip-box">{t("spentTooltip")}</span>
             </button>
           </div>
@@ -143,15 +190,27 @@ export function NetWorthHero({
           </div>
           <div className="bullet-track">
             <div className="bullet-fill" style={{ width: `${spentPct.toFixed(1)}%` }} />
-            <div className="bullet-target" style={{ left: "50%" }} />
+            {hasBudget && (
+              <div
+                className="bullet-target"
+                style={{ left: `${cycleElapsedPct}%` }}
+                title={`${cycleElapsedPct}%`}
+              />
+            )}
           </div>
         </div>
 
         <div className="kpi-tile">
           <div className="kpi-head">
             <span className="kpi-title">{t("savedMonth")}</span>
-            <button type="button" className="tooltip-trigger" aria-label={t("savedMonth")}>
-              <Info size={14} strokeWidth={1.8} />
+            <button
+              type="button"
+              className={`tooltip-trigger ${openTip === "saved" ? "is-open" : ""}`}
+              aria-label={t("savedMonth")}
+              aria-expanded={openTip === "saved"}
+              onClick={() => setOpenTip((cur) => (cur === "saved" ? null : "saved"))}
+            >
+              <Info size={14} strokeWidth={1.8} aria-hidden="true" />
               <span className="tooltip-box">{t("savedTooltip")}</span>
             </button>
           </div>
@@ -163,24 +222,29 @@ export function NetWorthHero({
               ? "*** %"
               : stats.incomeMonth > 0
                 ? `${stats.savingsRatePct}% ${t("rateWord")}`
-                : "—"}
+                : "-"}
           </div>
           <div className="bullet-track">
             <div className="bullet-fill" style={{ width: `${savedPct.toFixed(1)}%` }} />
-            <div className="bullet-target" style={{ left: "80%" }} />
           </div>
         </div>
 
         <div className="kpi-tile">
           <div className="kpi-head">
             <span className="kpi-title">{t("safePace")}</span>
-            <button type="button" className="tooltip-trigger" aria-label={t("safePace")}>
-              <Info size={14} strokeWidth={1.8} />
+            <button
+              type="button"
+              className={`tooltip-trigger ${openTip === "pace" ? "is-open" : ""}`}
+              aria-label={t("safePace")}
+              aria-expanded={openTip === "pace"}
+              onClick={() => setOpenTip((cur) => (cur === "pace" ? null : "pace"))}
+            >
+              <Info size={14} strokeWidth={1.8} aria-hidden="true" />
               <span className="tooltip-box">{t("paceTooltip")}</span>
             </button>
           </div>
           <div className="kpi-num">
-            {hideBalance ? "******** ₫" : hasBudget ? fmtVnd(stats.safeDailyPace, lang) : "—"}
+            {hideBalance ? "******** ₫" : hasBudget ? fmtVnd(stats.safeDailyPace, lang) : "-"}
           </div>
           <div className="kpi-delta dark-muted">
             {hasBudget ? `${stats.daysLeft}d ${t("leftWord")}` : t("noBudgetSet")}
@@ -188,9 +252,8 @@ export function NetWorthHero({
           <div className="bullet-track">
             <div
               className="bullet-fill neutral"
-              style={{ width: hasBudget ? "58%" : "0%" }}
+              style={{ width: `${pacePct}%` }}
             />
-            <div className="bullet-target" style={{ left: hasBudget ? "58%" : "0%" }} />
           </div>
         </div>
       </div>

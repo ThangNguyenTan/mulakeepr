@@ -48,7 +48,7 @@ export function DailyTipBand({
   const isSaved = savedTipIds.includes(activeTip.id);
 
   return (
-    <section className="soft-band" aria-labelledby="tipHeading">
+    <section id="dailyTipSection" className="soft-band" aria-labelledby="tipHeading">
       <div className="container">
         <article className="tip-card">
           <div className="tip-meta-bar">

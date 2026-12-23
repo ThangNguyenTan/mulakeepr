@@ -1,5 +1,7 @@
 import React, { useState } from "react";
+import { computeMonthlyCashflowSeries } from "../../domain/finance";
 import { fmtCompact } from "../../domain/format";
+import type { Transaction } from "../../domain/types";
 import { useI18n } from "../../i18n/I18nContext";
 
 interface CashflowChartProps {
@@ -7,6 +9,8 @@ interface CashflowChartProps {
   currentSaved: number;
   currentIncome: number;
   monthlyBudget: number;
+  transactions?: Transaction[];
+  todayIso?: string;
   hideBalance?: boolean;
   onHoverTooltip: (evt: React.MouseEvent, html: string) => void;
   onLeaveTooltip: () => void;
@@ -17,6 +21,8 @@ export function CashflowChart({
   currentSaved,
   currentIncome,
   monthlyBudget,
+  transactions = [],
+  todayIso,
   hideBalance = false,
   onHoverTooltip,
   onLeaveTooltip,
@@ -24,20 +30,13 @@ export function CashflowChart({
   const { lang, t } = useI18n();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  const data = [
-    { monthEn: "Jul", monthVi: "T7", income: 25_500_000, spent: 13_800_000, saved: 9_500_000 },
-    { monthEn: "Aug", monthVi: "T8", income: 27_000_000, spent: 14_200_000, saved: 10_200_000 },
-    { monthEn: "Sep", monthVi: "T9", income: 26_200_000, spent: 12_900_000, saved: 11_000_000 },
-    { monthEn: "Oct", monthVi: "T10", income: 28_500_000, spent: 15_400_000, saved: 10_800_000 },
-    { monthEn: "Nov", monthVi: "T11", income: 29_000_000, spent: 11_800_000, saved: 13_400_000 },
-    {
-      monthEn: "Dec",
-      monthVi: "T12",
-      income: Math.max(currentIncome, 30_000_000),
-      spent: currentSpent,
-      saved: currentSaved,
-    },
-  ];
+  const effTodayIso = todayIso ?? new Date().toISOString().slice(0, 10);
+  const data = computeMonthlyCashflowSeries(transactions, effTodayIso, {
+    income: currentIncome,
+    spent: currentSpent,
+    saved: currentSaved,
+  });
+  const hasAnyData = data.some((d) => d.income > 0 || d.spent > 0 || d.saved > 0);
 
   const w = 540;
   const h = 232;
@@ -45,8 +44,9 @@ export function CashflowChart({
   const padR = 14;
   const padT = 18;
   const padB = 28;
-  const maxV = Math.max(32_000_000, ...data.flatMap((d) => [d.income, d.spent, d.saved]));
-  const step = 10_000_000;
+  const rawMax = Math.max(monthlyBudget, ...data.flatMap((d) => [d.income, d.spent, d.saved]), 0);
+  const step = rawMax > 0 ? Math.ceil(rawMax / 3 / 1_000_000) * 1_000_000 : 5_000_000;
+  const maxV = Math.max(step * 3, 1_000_000);
   const ticks = [0, step, step * 2, step * 3];
 
   const yPos = (v: number) =>
@@ -132,10 +132,10 @@ export function CashflowChart({
                   setHoveredIdx(i);
                   onHoverTooltip(
                     e,
-                    `<div class="mono" style="color:#a8acb3;margin-bottom:4px;">${label} · ${hideBalance ? "***" : rate}% ${savedWord}</div>
-                    <div><span style="color:#d0d5dd;">●</span> ${t("cfIncome")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.income)} ₫`}</strong></div>
-                    <div><span style="color:#ffffff;">●</span> ${t("cfSpent")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.spent)} ₫`}</strong></div>
-                    <div><span style="color:#6ea1ff;">●</span> ${t("cfSaved")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.saved)} ₫`}</strong></div>`
+                    `<div class="mono" style="color:var(--tooltip-muted);margin-bottom:4px;">${label} · ${hideBalance ? "***" : rate}% ${savedWord}</div>
+                    <div><span style="color:var(--cf-income);">●</span> ${t("cfIncome")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.income)} ₫`}</strong></div>
+                    <div><span style="color:var(--tooltip-ink);">●</span> ${t("cfSpent")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.spent)} ₫`}</strong></div>
+                    <div><span style="color:var(--chart-line-blue);">●</span> ${t("cfSaved")}: <strong class="mono">${hideBalance ? "******** ₫" : `${fmtCompact(m.saved)} ₫`}</strong></div>`
                   );
                 }}
                 onMouseLeave={() => {
@@ -144,33 +144,27 @@ export function CashflowChart({
                 }}
               >
                 <rect
-                  className="cf-bar-anim"
-                  style={{ animationDelay: `${i * 55}ms` }}
                   x={x0}
                   y={incY}
                   width={barW}
                   height={Math.max(0, baseLineY - incY)}
-                  rx={4}
+                  rx={3}
                   fill="var(--cf-income)"
                 />
                 <rect
-                  className="cf-bar-anim"
-                  style={{ animationDelay: `${i * 55 + 35}ms` }}
                   x={x0 + barW + gap}
                   y={spY}
                   width={barW}
                   height={Math.max(0, baseLineY - spY)}
-                  rx={4}
+                  rx={3}
                   fill="var(--cf-spent)"
                 />
                 <rect
-                  className="cf-bar-anim"
-                  style={{ animationDelay: `${i * 55 + 70}ms` }}
                   x={x0 + (barW + gap) * 2}
                   y={svY}
                   width={barW}
                   height={Math.max(0, baseLineY - svY)}
-                  rx={4}
+                  rx={3}
                   fill="var(--cf-saved)"
                 />
                 <text
@@ -194,6 +188,7 @@ export function CashflowChart({
             );
           })}
         </svg>
+        {!hasAnyData && <div className="chart-note">{t("chartNoHistoryNote")}</div>}
       </div>
     </article>
   );

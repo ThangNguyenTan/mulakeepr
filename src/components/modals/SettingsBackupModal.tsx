@@ -61,11 +61,11 @@ export function SettingsBackupModal({
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} />
-      <aside className="sheet" aria-label={t("settingsTitle")}>
+      <aside className="sheet" role="dialog" aria-modal="true" aria-label={t("settingsTitle")}>
         <div className="sheet-header">
           <h2 className="sheet-title">{t("settingsTitle")}</h2>
           <button type="button" className="icon-btn-light" onClick={onClose} aria-label="Close">
-            <X size={16} strokeWidth={1.8} />
+            <X size={16} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 

@@ -579,7 +579,7 @@ export function LedgerModal({
                         <td className="muted">
                           {(() => {
                             const effCat = getEffectiveTransactionCategory(tx);
-                            return effCat ? CAT_LABELS[effCat][lang] : "—";
+                            return effCat ? CAT_LABELS[effCat][lang] : "-";
                           })()}
                         </td>
                         <td>
@@ -597,12 +597,11 @@ export function LedgerModal({
                               <button
                                 type="button"
                                 onClick={() => onDuplicateTransaction(tx)}
-                                className="muted"
-                                style={{ width: 30, height: 30, display: "grid", placeItems: "center" }}
+                                className="row-action-btn"
                                 title={t("duplicateEntry")}
                                 aria-label={t("duplicateEntry")}
                               >
-                                <Copy size={14} strokeWidth={1.6} />
+                                <Copy size={14} strokeWidth={1.6} aria-hidden="true" />
                               </button>
                             )}
                             <button
@@ -611,22 +610,20 @@ export function LedgerModal({
                                 onClose();
                                 onEditTransaction(tx);
                               }}
-                              className="muted"
-                              style={{ width: 30, height: 30, display: "grid", placeItems: "center" }}
+                              className="row-action-btn"
                               title={t("editEntryTitle")}
                               aria-label={t("editEntryTitle")}
                             >
-                              <Pencil size={14} strokeWidth={1.6} />
+                              <Pencil size={14} strokeWidth={1.6} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
                               onClick={() => onDeleteTransaction(tx.id)}
-                              className="muted"
-                              style={{ width: 30, height: 30, display: "grid", placeItems: "center" }}
+                              className="row-action-btn"
                               title={lang === "vi" ? "Xóa giao dịch" : "Delete entry"}
                               aria-label={lang === "vi" ? "Xóa giao dịch" : "Delete entry"}
                             >
-                              <Trash2 size={14} strokeWidth={1.6} />
+                              <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
                             </button>
                           </div>
                         </td>

@@ -22,8 +22,8 @@ interface MarketTrendSvgProps {
 }
 
 export function MarketTrendSvg({
-  clipId,
-  chartKey,
+  clipId: _clipId,
+  chartKey: _chartKey,
   days,
   series,
   formatYTick,
@@ -57,23 +57,10 @@ export function MarketTrendSvg({
   return (
     <div className="chart-shell">
       <svg
-        key={chartKey}
         viewBox={`0 0 ${w} ${h}`}
         style={{ width: "100%", height: "auto", display: "block" }}
         preserveAspectRatio="xMidYMid meet"
       >
-        <defs>
-          <clipPath id={clipId}>
-            <rect
-              className="clip-reveal-rect"
-              x={padL - 4}
-              y={0}
-              width={w - padL - padR + 8}
-              height={h}
-            />
-          </clipPath>
-        </defs>
-
         {ticks.map((tk, idx) => (
           <g key={idx}>
             <line
@@ -81,14 +68,14 @@ export function MarketTrendSvg({
               y1={yPos(tk)}
               x2={w - padR}
               y2={yPos(tk)}
-              stroke="rgba(255,255,255,0.08)"
+              stroke="var(--chart-grid)"
               strokeDasharray="3 3"
             />
             <text
               x={padL - 6}
               y={yPos(tk) + 4}
               textAnchor="end"
-              fill="#a8acb3"
+              fill="var(--chart-axis)"
               fontFamily="JetBrains Mono"
               fontSize="10"
             >
@@ -104,7 +91,7 @@ export function MarketTrendSvg({
               x={xPos(i)}
               y={h - 4}
               textAnchor={i === days.length - 1 ? "end" : "middle"}
-              fill="#a8acb3"
+              fill="var(--chart-axis)"
               fontFamily="JetBrains Mono"
               fontSize="10"
             >
@@ -119,14 +106,14 @@ export function MarketTrendSvg({
             y1={padT}
             x2={hoverX}
             y2={h - padB}
-            stroke="rgba(255,255,255,0.22)"
+            stroke="var(--chart-crosshair)"
             strokeWidth="1"
             strokeDasharray="2 2"
           />
         )}
 
         {days.length > 0 && (
-          <g clipPath={`url(#${clipId})`}>
+          <g>
             {series.map((s) => {
               const pts = s.values.map((v, i) => `${xPos(i)},${yPos(v)}`).join(" ");
               const areaPts = s.areaFill
@@ -134,9 +121,7 @@ export function MarketTrendSvg({
                 : null;
               return (
                 <g key={s.id}>
-                  {areaPts && (
-                    <polygon className="chart-area-anim" points={areaPts} fill={s.areaFill} />
-                  )}
+                  {areaPts && <polygon points={areaPts} fill={s.areaFill} />}
                   <polyline
                     fill="none"
                     stroke={s.color}
@@ -156,11 +141,9 @@ export function MarketTrendSvg({
           const cx = xPos(i);
           return (
             <g key={day}>
-              {series.map((s, sIdx) => (
+              {series.map((s) => (
                 <circle
                   key={s.id}
-                  className="chart-dot-anim"
-                  style={{ animationDelay: `${180 + sIdx * 20 + i * 45}ms` }}
                   cx={cx}
                   cy={yPos(s.values[i] ?? 0)}
                   r={s.dotRadius ?? 3}

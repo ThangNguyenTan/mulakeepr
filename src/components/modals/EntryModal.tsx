@@ -164,7 +164,12 @@ export function EntryModal({
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} />
-      <aside className="sheet" aria-label={t("sheetTitle")}>
+      <aside
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEditing ? t("editEntryTitle") : t("sheetTitle")}
+      >
         <div className="sheet-header">
           <h2 className="sheet-title">
             {isEditing ? t("editEntryTitle") : t("sheetTitle")}
@@ -191,7 +196,7 @@ export function EntryModal({
               </div>
             )}
             <button type="button" className="icon-btn-light" onClick={onClose} aria-label="Close">
-              <X size={16} strokeWidth={1.8} />
+              <X size={16} strokeWidth={1.8} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -207,7 +212,7 @@ export function EntryModal({
                 <button type="button" className="ocr-banner" onClick={() => setMode("ocr")}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <span className="asset-circle light" aria-hidden="true">
-                      <ScanLine size={15} strokeWidth={1.7} />
+                      <ScanLine size={15} strokeWidth={1.7} aria-hidden="true" />
                     </span>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>
@@ -252,6 +257,7 @@ export function EntryModal({
                     min={1000}
                     step={1000}
                     placeholder="150,000"
+                    aria-label={t("amountLabel")}
                     value={amountStr}
                     onChange={(e) => setAmountStr(e.target.value)}
                     required
@@ -358,7 +364,14 @@ export function EntryModal({
                 className="ocr-dropzone"
                 tabIndex={0}
                 role="button"
+                aria-label={t("ocrDropTitle")}
                 onClick={() => fileRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileRef.current?.click();
+                  }
+                }}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
@@ -377,7 +390,7 @@ export function EntryModal({
                     margin: "0 auto 12px",
                   }}
                 >
-                  <Camera size={20} strokeWidth={1.6} />
+                  <Camera size={20} strokeWidth={1.6} aria-hidden="true" />
                 </div>
                 <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>
                   {t("ocrDropTitle")}

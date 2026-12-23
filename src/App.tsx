@@ -380,7 +380,7 @@ export function App() {
         />
       )}
 
-      <header className="hero-band">
+      <header id="top" className="hero-band">
         <div className="container">
           <TopNav
             theme={prefs.theme}
@@ -406,6 +406,7 @@ export function App() {
             streetBuyChi={rates.streetBuyChi}
             monthlyBudget={prefs.monthlyBudget}
             monthlySavingsTarget={prefs.monthlySavingsTarget}
+            todayIso={todayIso}
             onLogEntry={() => setEntryModal({ open: true, type: "expense", mode: "manual" })}
             onTransferSavings={() =>
               setEntryModal({ open: true, type: "savings_deposit", mode: "manual" })
@@ -446,9 +447,18 @@ export function App() {
 
       <main className="white-band">
         <div className="container">
-          <section className="analytics-grid" aria-label="Analytics">
+          {store.dataLoading && (
+            <div className="loading-banner" role="status">
+              {prefs.lang === "vi"
+                ? "Đang tải sổ tài chính của bạn..."
+                : "Loading your financial ledger..."}
+            </div>
+          )}
+          <section id="analyticsSection" className="analytics-grid" aria-label="Analytics">
             <NetWorthChart
               currentNetWorthVnd={nw.totalVnd}
+              transactions={transactions}
+              todayIso={todayIso}
               hideBalance={prefs.hideBalance}
               onHoverTooltip={handleHoverTooltip}
               onLeaveTooltip={handleLeaveTooltip}
@@ -458,6 +468,8 @@ export function App() {
               currentSaved={stats.savedMonth}
               currentIncome={stats.incomeMonth}
               monthlyBudget={prefs.monthlyBudget}
+              transactions={transactions}
+              todayIso={todayIso}
               hideBalance={prefs.hideBalance}
               onHoverTooltip={handleHoverTooltip}
               onLeaveTooltip={handleLeaveTooltip}
@@ -466,7 +478,11 @@ export function App() {
 
           <div className="dashboard-grid">
             <div className="col-left-group">
-              <SpendingCard categories={categories} hideBalance={prefs.hideBalance} />
+              <SpendingCard
+                categories={categories}
+                hideBalance={prefs.hideBalance}
+                onLogEntry={() => setEntryModal({ open: true, type: "expense", mode: "manual" })}
+              />
               <LedgerCard
                 transactions={transactions}
                 wallets={wallets}

@@ -1,4 +1,5 @@
 import {
+  CheckSquare,
   Command,
   Eye,
   FileDown,
@@ -7,7 +8,6 @@ import {
   Plus,
   ScanLine,
   Settings,
-  Sparkles,
   Sun,
   X,
 } from "lucide-react";
@@ -97,7 +97,7 @@ export function CommandPalette({
         id: "sum-up",
         label: t("sumUpTodayBtn"),
         shortcut: "S",
-        icon: Sparkles,
+        icon: CheckSquare,
         run: () => {
           onClose();
           onOpenSumUp();
@@ -227,7 +227,7 @@ export function CommandPalette({
       >
         <div className="sheet-header cmd-header">
           <div className="cmd-header-title">
-            <Command size={18} strokeWidth={1.8} />
+            <Command size={18} strokeWidth={1.8} aria-hidden="true" />
             <h2 className="sheet-title cmd-title">{t("cmdTitle")}</h2>
           </div>
           <button
@@ -236,7 +236,7 @@ export function CommandPalette({
             onClick={onClose}
             aria-label={t("closeBtn")}
           >
-            <X size={16} strokeWidth={1.8} />
+            <X size={16} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </div>
 
@@ -297,7 +297,7 @@ export function CommandPalette({
                     onClick={a.run}
                   >
                     <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      <Icon size={15} strokeWidth={1.7} />
+                      <Icon size={15} strokeWidth={1.7} aria-hidden="true" />
                       <span>{a.label}</span>
                     </span>
                     {a.shortcut && <span className="keycap">{a.shortcut}</span>}

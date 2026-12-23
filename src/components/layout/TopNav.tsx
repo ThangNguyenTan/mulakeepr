@@ -28,7 +28,7 @@ export function TopNav({
 
   return (
     <nav className="top-nav" aria-label="Primary navigation">
-      <a href="#" className="brand">
+      <a href="#top" className="brand">
         <span className="brand-mark" aria-hidden="true">
           <svg
             width="16"
@@ -45,6 +45,14 @@ export function TopNav({
         </span>
         <span>MulaKeepr</span>
       </a>
+
+      <div className="nav-links">
+        <a href="#marketsSection" className="nav-link">{t("navMarkets")}</a>
+        <a href="#analyticsSection" className="nav-link">{t("navAnalytics")}</a>
+        <a href="#transactionsSection" className="nav-link">{t("navLedger")}</a>
+        <a href="#cardEmailsBand" className="nav-link">{t("navCards")}</a>
+        <a href="#dailyTipSection" className="nav-link">{t("navTip")}</a>
+      </div>
 
       <div className="nav-actions">
         <div className="segmented-dark" role="group" aria-label="Language switch">
@@ -84,7 +92,7 @@ export function TopNav({
           title={theme === "dark" ? t("switchToLight") : t("switchToDark")}
           aria-label={theme === "dark" ? t("switchToLight") : t("switchToDark")}
         >
-          {theme === "dark" ? <Sun size={18} strokeWidth={1.6} /> : <Moon size={18} strokeWidth={1.6} />}
+          {theme === "dark" ? <Sun size={18} strokeWidth={1.6} aria-hidden="true" /> : <Moon size={18} strokeWidth={1.6} aria-hidden="true" />}
         </button>
 
         <button
@@ -94,7 +102,7 @@ export function TopNav({
           title="Toggle balance mask (H)"
           aria-label="Toggle balance mask"
         >
-          {hideBalance ? <EyeOff size={18} strokeWidth={1.6} /> : <Eye size={18} strokeWidth={1.6} />}
+          {hideBalance ? <EyeOff size={18} strokeWidth={1.6} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.6} aria-hidden="true" />}
         </button>
 
         <button
@@ -104,7 +112,7 @@ export function TopNav({
           title={t("modeOcr")}
           aria-label={t("modeOcr")}
         >
-          <ScanLine size={18} strokeWidth={1.6} />
+          <ScanLine size={18} strokeWidth={1.6} aria-hidden="true" />
         </button>
 
         <button
@@ -114,7 +122,7 @@ export function TopNav({
           title={t("settingsBtn")}
           aria-label={t("settingsBtn")}
         >
-          <Settings size={18} strokeWidth={1.6} />
+          <Settings size={18} strokeWidth={1.6} aria-hidden="true" />
         </button>
 
         {onSignOut && (
@@ -125,7 +133,7 @@ export function TopNav({
             title={userEmail ? `${t("signOut")} (${userEmail})` : t("signOut")}
             aria-label={t("signOut")}
           >
-            <LogOut size={18} strokeWidth={1.6} />
+            <LogOut size={18} strokeWidth={1.6} aria-hidden="true" />
           </button>
         )}
       </div>

@@ -5,6 +5,7 @@ import { useI18n } from "../../i18n/I18nContext";
 interface SpendingCardProps {
   categories: Array<{ category: ExpenseCategory; amount: number; pct: number }>;
   hideBalance?: boolean;
+  onLogEntry?: () => void;
 }
 
 const CAT_LABELS: Record<ExpenseCategory, { en: string; vi: string }> = {
@@ -16,7 +17,7 @@ const CAT_LABELS: Record<ExpenseCategory, { en: string; vi: string }> = {
   Other: { en: "Other", vi: "Khác" },
 };
 
-export function SpendingCard({ categories, hideBalance = false }: SpendingCardProps) {
+export function SpendingCard({ categories, hideBalance = false, onLogEntry }: SpendingCardProps) {
   const { lang, t } = useI18n();
   const max = Math.max(1, ...categories.map((c) => c.amount));
 
@@ -32,8 +33,15 @@ export function SpendingCard({ categories, hideBalance = false }: SpendingCardPr
       </div>
 
       {categories.length === 0 ? (
-        <div className="muted" style={{ fontSize: 14 }}>
-          {lang === "vi" ? "Chưa có chi tiêu tháng này." : "No expenses recorded this month."}
+        <div className="empty-state">
+          <div className="muted" style={{ fontSize: 13.5 }}>
+            {lang === "vi" ? "Chưa có chi tiêu tháng này." : "No expenses recorded this month."}
+          </div>
+          {onLogEntry && (
+            <button type="button" className="btn btn-sm btn-secondary-light" onClick={onLogEntry}>
+              {t("logEntryCta")}
+            </button>
+          )}
         </div>
       ) : (
         <div className="cat-list">
@@ -46,7 +54,7 @@ export function SpendingCard({ categories, hideBalance = false }: SpendingCardPr
                 <div className="cat-bar-track">
                   <div
                     className={`cat-bar-fill ${idx === 0 ? "lead" : ""}`}
-                    style={{ width: `${width.toFixed(1)}%`, animationDelay: `${idx * 45}ms` }}
+                    style={{ width: `${width.toFixed(1)}%` }}
                   />
                 </div>
                 <span className="cat-amount">

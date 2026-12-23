@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   computeCategoryBreakdown,
   computeGoalPace,
+  computeMonthlyCashflowSeries,
   computeMonthlyStats,
   computeNetWorth,
+  computeNetWorthSeries,
   computeWalletBalance,
   getSpendingPeriodWindow,
   summarizeDay,
@@ -369,5 +371,55 @@ describe("finance domain engine", () => {
       { category: "Food & Dining", amount: 300_000, pct: 60 },
       { category: "Shopping", amount: 200_000, pct: 40 },
     ]);
+  });
+
+  it("derives honest net worth and cashflow series without fabricated history", () => {
+    const emptyNw = computeNetWorthSeries([], 100_000_000, "6M", "2026-12-15");
+    expect(emptyNw).toHaveLength(6);
+    expect(emptyNw.every((p) => p.val === 100_000_000 && !p.hasActivity)).toBe(true);
+
+    const txns: Transaction[] = [
+      {
+        id: "inc-dec",
+        type: "income",
+        amount: 20_000_000,
+        vndAmount: 20_000_000,
+        walletId: "acb",
+        note: "Salary",
+        date: "2026-12-05",
+        createdAt: 1,
+      },
+      {
+        id: "exp-dec",
+        type: "expense",
+        amount: 5_000_000,
+        vndAmount: 5_000_000,
+        walletId: "acb",
+        category: "Food & Dining",
+        note: "Groceries",
+        date: "2026-12-10",
+        createdAt: 2,
+      },
+    ];
+    const derivedNw = computeNetWorthSeries(txns, 100_000_000, "6M", "2026-12-15");
+    expect(derivedNw[5].val).toBe(100_000_000);
+    // Before Dec transactions (+20M - 5M = +15M), net worth at end of Nov was 85M
+    expect(derivedNw[4].val).toBe(85_000_000);
+    expect(derivedNw[5].hasActivity).toBe(true);
+
+    const cfEmpty = computeMonthlyCashflowSeries([], "2026-12-15");
+    expect(cfEmpty).toHaveLength(6);
+    expect(cfEmpty.every((m) => m.income === 0 && m.spent === 0 && m.saved === 0)).toBe(true);
+
+    const cfDerived = computeMonthlyCashflowSeries(txns, "2026-12-15");
+    expect(cfDerived[5]).toMatchObject({
+      monthPrefix: "2026-12",
+      monthEn: "Dec",
+      monthVi: "T12",
+      income: 20_000_000,
+      spent: 5_000_000,
+      saved: 0,
+    });
+    expect(cfDerived[4].income).toBe(0);
   });
 });
