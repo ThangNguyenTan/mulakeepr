@@ -136,9 +136,16 @@ export function buildClearSessionCookie(isSecure: boolean): string {
   return parts.join("; ");
 }
 
+export function extractBearerToken(header: string | null): string | null {
+  if (!header) return null;
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  const token = match?.[1]?.trim();
+  return token ? token : null;
+}
+
 export async function requireSession(request: Request): Promise<SessionUser | null> {
   const cookies = parseCookies(request.headers.get("cookie"));
-  const token = cookies[SESSION_COOKIE];
+  const token = cookies[SESSION_COOKIE] || extractBearerToken(request.headers.get("authorization"));
   if (!token) return null;
 
   const user = await verifySessionToken(token);

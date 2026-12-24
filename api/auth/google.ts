@@ -27,7 +27,7 @@ export async function POST(request: Request): Promise<Response> {
     const token = await signSessionToken(user);
     const cookie = buildSessionCookie(token, isSecureRequest(request));
     return jsonResponse(
-      { authenticated: true, user },
+      { authenticated: true, user, token },
       200,
       { "Set-Cookie": cookie }
     );

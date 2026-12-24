@@ -61,4 +61,50 @@ describe("cloud auth & API security", () => {
     const dataRes = await getData(new Request("https://app.example.com/api/data"));
     expect(dataRes.status).toBe(401);
   });
+
+  it("accepts valid Authorization Bearer token fallback for cross-site iframes", async () => {
+    const prevSecret = process.env.SESSION_SECRET;
+    const prevAllowed = process.env.ALLOWED_EMAIL;
+    process.env.SESSION_SECRET = TEST_SECRET;
+    process.env.ALLOWED_EMAIL = "owner@example.com";
+
+    try {
+      const validToken = await signSessionToken(
+        { email: "owner@example.com", name: "Owner" },
+        TEST_SECRET
+      );
+      const okRes = await getMe(
+        new Request("https://app.example.com/api/auth/me", {
+          headers: { Authorization: `Bearer ${validToken}` },
+        })
+      );
+      expect(okRes.status).toBe(200);
+      const okBody = (await okRes.json()) as { authenticated: boolean; user?: { email: string } };
+      expect(okBody.authenticated).toBe(true);
+      expect(okBody.user?.email).toBe("owner@example.com");
+
+      const tamperedRes = await getMe(
+        new Request("https://app.example.com/api/auth/me", {
+          headers: { Authorization: `Bearer ${validToken.slice(0, -4)}xxxx` },
+        })
+      );
+      expect(tamperedRes.status).toBe(401);
+
+      const outsiderToken = await signSessionToken(
+        { email: "outsider@example.com", name: "Outsider" },
+        TEST_SECRET
+      );
+      const outsiderRes = await getMe(
+        new Request("https://app.example.com/api/auth/me", {
+          headers: { Authorization: `Bearer ${outsiderToken}` },
+        })
+      );
+      expect(outsiderRes.status).toBe(401);
+    } finally {
+      if (prevSecret === undefined) delete process.env.SESSION_SECRET;
+      else process.env.SESSION_SECRET = prevSecret;
+      if (prevAllowed === undefined) delete process.env.ALLOWED_EMAIL;
+      else process.env.ALLOWED_EMAIL = prevAllowed;
+    }
+  });
 });

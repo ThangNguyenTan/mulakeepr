@@ -58,9 +58,51 @@ export type CloudMutation =
   | { action: "import_backup"; payload: BackupPayload }
   | { action: "reset_all" };
 
+const IFRAME_TOKEN_KEY = "mk_iframe_session";
+let memoryToken: string | null = null;
+
+function isEmbeddedFrame(): boolean {
+  try {
+    return typeof window !== "undefined" && window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function getStoredBearerToken(): string | null {
+  if (memoryToken) return memoryToken;
+  try {
+    const raw = window.sessionStorage.getItem(IFRAME_TOKEN_KEY);
+    if (raw) {
+      memoryToken = raw;
+      return raw;
+    }
+  } catch {
+    // Ignore storage access errors in restricted iframes
+  }
+  return null;
+}
+
+function setStoredBearerToken(token: string | null): void {
+  memoryToken = token;
+  try {
+    if (token) {
+      window.sessionStorage.setItem(IFRAME_TOKEN_KEY, token);
+    } else {
+      window.sessionStorage.removeItem(IFRAME_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage access errors in restricted iframes
+  }
+}
+
 async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("X-Requested-With", "MulaKeepr");
+  const bearer = getStoredBearerToken();
+  if (bearer && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${bearer}`);
+  }
   if (init?.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -70,6 +112,10 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     credentials: "same-origin",
     headers,
   });
+
+  if (res.status === 401) {
+    setStoredBearerToken(null);
+  }
 
   const json = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
@@ -83,10 +129,19 @@ export async function fetchSession(): Promise<{
   user?: AuthUser;
 }> {
   try {
+    const headers: Record<string, string> = { "X-Requested-With": "MulaKeepr" };
+    const bearer = getStoredBearerToken();
+    if (bearer) {
+      headers.Authorization = `Bearer ${bearer}`;
+    }
     const res = await fetch("/api/auth/me", {
       credentials: "same-origin",
-      headers: { "X-Requested-With": "MulaKeepr" },
+      headers,
     });
+    if (res.status === 401) {
+      setStoredBearerToken(null);
+      return { authenticated: false };
+    }
     if (!res.ok) return { authenticated: false };
     return (await res.json()) as { authenticated: boolean; user?: AuthUser };
   } catch {
@@ -95,15 +150,25 @@ export async function fetchSession(): Promise<{
 }
 
 export async function signInWithGoogleCredential(credential: string): Promise<AuthUser> {
-  const res = await apiFetch<{ authenticated: boolean; user: AuthUser }>("/api/auth/google", {
-    method: "POST",
-    body: JSON.stringify({ credential }),
-  });
+  const res = await apiFetch<{ authenticated: boolean; user: AuthUser; token?: string }>(
+    "/api/auth/google",
+    {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    }
+  );
+  if (res.token && isEmbeddedFrame()) {
+    setStoredBearerToken(res.token);
+  }
   return res.user;
 }
 
 export async function signOutCloud(): Promise<void> {
-  await apiFetch<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
+  try {
+    await apiFetch<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
+  } finally {
+    setStoredBearerToken(null);
+  }
 }
 
 export async function fetchCloudSnapshot(): Promise<CloudSnapshot> {

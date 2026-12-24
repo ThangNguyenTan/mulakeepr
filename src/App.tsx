@@ -121,11 +121,11 @@ export function App() {
 
   // Open Onboarding on first empty run once authenticated & data is loaded
   useEffect(() => {
-    if (store.authState !== "authenticated" || store.dataLoading) return;
+    if (store.authState !== "authenticated" || store.dataLoading || store.cloudError) return;
     if (!prefs.onboardingDone) {
       setOnboardingOpen(true);
     }
-  }, [store.authState, store.dataLoading, prefs.onboardingDone]);
+  }, [store.authState, store.dataLoading, store.cloudError, prefs.onboardingDone]);
 
   // Sync document theme attribute with user preference
   useEffect(() => {
@@ -389,6 +389,42 @@ export function App() {
           loading={store.authState === "loading"}
           onGoogleCredential={store.signInWithGoogle}
         />
+      </I18nProvider>
+    );
+  }
+
+  if (store.cloudMode && store.cloudError) {
+    return (
+      <I18nProvider
+        lang={prefs.lang}
+        setLang={(l) => {
+          void store.setPref("lang", l);
+        }}
+      >
+        <main className="auth-gate">
+          <section className="auth-card" aria-label="Cloud connection error">
+            <h1 className="auth-title">
+              {prefs.lang === "vi" ? "Không thể tải dữ liệu đám mây" : "Unable to load cloud data"}
+            </h1>
+            <div className="auth-error">{store.cloudError}</div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", width: "100%" }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void store.retryCloudLoad()}
+              >
+                {prefs.lang === "vi" ? "Thử lại" : "Retry"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline-light"
+                onClick={() => void store.signOut()}
+              >
+                {prefs.lang === "vi" ? "Đăng xuất" : "Sign out"}
+              </button>
+            </div>
+          </section>
+        </main>
       </I18nProvider>
     );
   }

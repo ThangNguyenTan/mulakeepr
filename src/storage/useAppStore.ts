@@ -93,6 +93,7 @@ export function useAppStore() {
   );
   const [user, setUser] = useState<AuthUser | undefined>(undefined);
   const [dataLoading, setDataLoading] = useState<boolean>(true);
+  const [cloudError, setCloudError] = useState<string | null>(null);
   const [cloudData, setCloudData] = useState<CloudSnapshot>(EMPTY_SNAPSHOT);
 
   // Initialize local DB or check Cloud session
@@ -119,7 +120,14 @@ export function useAppStore() {
       setAuthState("authenticated");
       try {
         const snapshot = await fetchCloudSnapshot();
-        if (!canceled) setCloudData(snapshot);
+        if (!canceled) {
+          setCloudData(snapshot);
+          setCloudError(null);
+        }
+      } catch (err) {
+        if (!canceled) {
+          setCloudError(err instanceof Error ? err.message : "Failed to load cloud data");
+        }
       } finally {
         if (!canceled) setDataLoading(false);
       }
@@ -130,23 +138,35 @@ export function useAppStore() {
     };
   }, []);
 
-  const signInWithGoogle = useCallback(async (credential: string) => {
-    const authedUser = await signInWithGoogleCredential(credential);
-    setUser(authedUser);
-    setAuthState("authenticated");
+  const retryCloudLoad = useCallback(async () => {
+    if (!IS_CLOUD_MODE) return;
     setDataLoading(true);
+    setCloudError(null);
     try {
       const snapshot = await fetchCloudSnapshot();
       setCloudData(snapshot);
+    } catch (err) {
+      setCloudError(err instanceof Error ? err.message : "Failed to load cloud data");
     } finally {
       setDataLoading(false);
     }
+  }, []);
+
+  const signInWithGoogle = useCallback(async (credential: string) => {
+    const authedUser = await signInWithGoogleCredential(credential);
+    const snapshot = await fetchCloudSnapshot();
+    setUser(authedUser);
+    setCloudData(snapshot);
+    setCloudError(null);
+    setAuthState("authenticated");
+    setDataLoading(false);
   }, []);
 
   const signOut = useCallback(async () => {
     await signOutCloud();
     setUser(undefined);
     setCloudData(EMPTY_SNAPSHOT);
+    setCloudError(null);
     setAuthState("unauthenticated");
   }, []);
 
@@ -506,6 +526,8 @@ export function useAppStore() {
     authState,
     user,
     dataLoading,
+    cloudError,
+    retryCloudLoad,
     wallets,
     transactions,
     goals,
